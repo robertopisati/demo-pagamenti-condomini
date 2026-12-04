@@ -9,7 +9,6 @@
 *.user
 *.userosscache
 *.sln.docstates
-*.env
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
@@ -267,7 +266,6 @@ ClientBin/
 *.dbmdl
 *.dbproj.schemaview
 *.jfm
-*.pfx
 *.publishsettings
 orleans.codegen.cs
 
@@ -292,6 +290,8 @@ ServiceFabricBackup/
 *.mdf
 *.ldf
 *.ndf
+*.bak
+*.trn
 
 # Business Intelligence projects
 *.rdl.data
@@ -424,3 +424,26 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Local configuration and secrets
+*.env
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.Local.*.json
+*.local.env
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Documentation / Python local artifacts
+.venv/
+site/
+.cache/
+.zensical/
+
+# Operating system files
+.DS_Store
+Thumbs.db

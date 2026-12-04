@@ -1,0 +1,96 @@
+# Workflow del pagamento
+
+Il processo descritto nell’[analisi funzionale](business-analysis.md) comprende tre momenti logicamente distinti: la registrazione della fattura, la sua approvazione da parte dell’amministratore e l’esecuzione della disposizione di pagamento. La fattura rappresenta la spesa da sostenere; l’approvazione è la decisione di autorizzarne il pagamento; la disposizione è l’istruzione autorizzata che il sistema prenderà in carico alla data prevista.
+
+La registrazione non implica autorizzazione, così come l’approvazione non implica che il pagamento sia già stato eseguito. In questa pagina esaminiamo prima il processo di approvazione e i suoi possibili esiti, quindi il ciclo di vita della disposizione e le interazioni tra i componenti, comprese le anomalie di esecuzione.
+
+## Payment Management — Approvazione della fattura
+
+Una volta registrata la fattura, l’amministratore può consultarla da entrambe le interfacce e verificare il condominio interessato, il fornitore, il numero della fattura, l’importo e la scadenza. L’approvazione è un’azione esplicita dell’amministratore, distinta dalla registrazione e dalla successiva esecuzione automatica.
+
+Nel PoC l’approvazione avviene in un unico passaggio: un solo amministratore autorizza l’intero importo della fattura. Il sistema verifica lato server la validità dei dati e l’eventuale esistenza di una disposizione già associata. Se la richiesta è valida e non esiste ancora una disposizione, crea atomicamente il pagamento in stato `Authorized`, il relativo evento iniziale e il job pianificato per l’esecuzione. Nessun movimento finanziario viene effettuato in questa fase.
+
+### Scenari di approvazione
+
+| Scenario | Comportamento del sistema | Conseguenza |
+|---|---|---|
+| Fattura registrata, non ancora approvata | L’amministratore può consultarla e rimandare la decisione. | Nessuna disposizione o job di pagamento; il worker non può eseguirla. |
+| Approvazione valida | Il sistema registra l’autorizzazione creando disposizione, evento e job in un’unica transazione. | La disposizione entra nello stato `Authorized`. |
+| Approvazione non valida | Il sistema rifiuta la richiesta, ad esempio in presenza di riferimenti non validi o importo non ammissibile. | Nessuna nuova disposizione o attività viene creata; la fattura rimane non approvata se non era già stata autorizzata. |
+| Approvazione ripetuta o concorrente | Il sistema riconosce la disposizione esistente, anche se la richiesta arriva contemporaneamente da desktop e mobile. | Viene restituita la stessa disposizione, senza duplicare eventi iniziali o job e senza alterarne lo stato corrente. |
+| Errore durante la registrazione dell’approvazione | Se la transazione non viene completata, tutte le modifiche correlate vengono annullate. Se il commit è avvenuto ma la risposta è andata persa, una nuova richiesta recupera la disposizione esistente. | Nessuna approvazione parziale e nessuna duplicazione. |
+
+Una fattura in attesa di approvazione non equivale a un pagamento fallito. Analogamente, il rifiuto di una richiesta di approvazione riguarda la validità della richiesta applicativa, mentre il rifiuto del provider riguarda una disposizione già autorizzata e successivamente inviata.
+
+```mermaid
+flowchart TD
+    A[Fattura registrata] --> B{L’amministratore approva?}
+    B -->|Non ancora| A
+    B -->|Sì| C{Disposizione già esistente?}
+    C -->|Sì| D[Restituisce disposizione esistente]
+    C -->|No| E{Richiesta valida?}
+    E -->|No| F[Richiesta rifiutata]
+    F --> A
+    E -->|Sì| G[Creazione atomica di disposizione, evento e job]
+    G --> H[Disposizione Authorized]
+```
+
+Il controllo di esistenza rappresentato nel diagramma è concettuale: l’univocità della disposizione per fattura deve essere garantita anche dal database, non soltanto da una verifica preliminare, per gestire richieste concorrenti.
+
+Nel modello dati semplificato non è prevista una tabella separata per le approvazioni: l’esistenza della disposizione e il suo evento iniziale rappresentano l’avvenuta autorizzazione. L’eventuale rifiuto amministrativo esplicito, con motivazione e storico, le richieste di correzione, le approvazioni a più livelli e la revoca dell’autorizzazione sono scenari di un prodotto più completo, non funzionalità previste dal PoC.
+
+## Payment Processing — Ciclo di vita della disposizione
+
+Una volta completata l’approvazione, inizia il ciclo di vita della disposizione. Gli stati descritti di seguito riguardano esclusivamente il pagamento e non il processo di verifica o approvazione della fattura.
+
+### Stati della disposizione
+
+- `Authorized`: pagamento approvato, in attesa della scadenza e della presa in carico.
+- `Processing`: il worker ha preso in carico la disposizione.
+- `Executed`: il provider simulato conferma l’esecuzione.
+- `Failed`: rifiuto definitivo verificato.
+- `Unknown`: l’esito non è ancora noto; è necessaria una verifica.
+
+```mermaid
+stateDiagram-v2
+ [*] --> Authorized: creazione dopo approvazione
+ Authorized --> Processing: claim job
+ Processing --> Executed: esito confermato
+ Processing --> Failed: rifiuto definitivo
+ Processing --> Unknown: timeout o crash ambiguo
+ Unknown --> Executed: verifica positiva
+ Unknown --> Failed: rifiuto definitivo verificato
+ Executed --> [*]
+ Failed --> [*]
+```
+
+Come descritto nella sezione precedente, la disposizione nasce già autorizzata. Il worker seleziona job dovuti con lock atomico (aggiornamento condizionale atomico in SQL Server), claim token e lease, quindi invia fuori dalla transazione DB.
+
+## Interazione tra i componenti
+
+Il portale registra l’autorizzazione, il processo automatico esegue le attività dovute e il provider restituisce l’esito. L’API avvisa le viste collegate; la UI rilegge i dati persistiti. Il batch viene avviato manualmente nel PoC.
+
+```mermaid
+sequenceDiagram
+ actor U as Amministratore
+ participant A as API
+ participant D as SQL Server 2025
+ participant W as CLI
+ participant B as Mock provider
+ U->>A: Approva fattura
+ A->>D: Payment + Event + Job atomici
+ W->>D: Claim job dovuto
+ W->>B: Execute(idempotency key)
+ B-->>W: Esito simulato
+ W->>D: Stato + evento + notifica + job atomici
+ A->>D: Legge nuovi eventi
+ A-->>U: SignalR e refresh REST
+```
+
+## Gestione delle anomalie
+
+Il mock persiste l'esito con chiave stabile, rifiuta riutilizzo con importo diverso e consente lookup. In caso di timeout dopo l'accettazione o di lease scaduta durante lo stato `Processing`, il recupero porta il pagamento a `Unknown`, invalida il claim precedente e rende disponibile il job di riconciliazione nella stessa transazione. Un completamento tardivo può aggiornare lo stato applicativo solo se il claim e la versione attesi sono ancora validi.
+
+Il job interroga il mock con la chiave stabile. Un lookup inconcludente, compresa l'assenza di un record, lascia il pagamento in `Unknown` e consente verifiche successive senza un nuovo invio. Le verifiche riattivano lo stesso job di riconciliazione, univoco per pagamento e tipo. La strategia di claim, recupero e ripianificazione sarà definita in M4.
+
+Stato, evento, notifica e completamento job sono atomici. Le notifiche realtime possono ripetersi; la UI deduplica per ID e ricarica da REST. Non si promette exactly-once distribuito: il mock dimostra idempotenza e recupero controllato.

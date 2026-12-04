@@ -1,0 +1,11 @@
+# Contesto del progetto
+
+Repository: `demo-pagamenti-condomini`. Descrizione: PoC di architettura, documentazione e codice per una piattaforma di gestione pagamenti e notifiche.
+
+Obiettivo: mostrare una singola vertical slice end-to-end con due finestre browser (portale desktop e vista mobile responsive), dati condivisi, approvazione di una fattura, esecuzione di un pagamento simulato da terminale e notifica su entrambe le finestre. Dimostrare anche la mancata duplicazione e la gestione dell'esito incerto.
+
+Il progetto privilegia una demo piccola ma verificabile rispetto a una piattaforma completa. Nessun sistema esistente viene riprodotto o sostituito. Le ipotesi sono generiche e non descrivono processi di aziende reali.
+
+Ambiente confermato: Windows, VS Code con estensioni C# e Codex, SDK .NET 10.0.404, Python 3.14.5, Git, repository clonato su main e sincronizzato. Python è utilizzato esclusivamente per la generazione della documentazione tramite Zensical. Docker non ancora verificato. Repository inizialmente privato; nessun deploy pubblico automatico.
+
+Documentazione in italiano e codice in inglese. La fonte di verità è il repository; non è necessario trasferire conversazioni private agli agenti.

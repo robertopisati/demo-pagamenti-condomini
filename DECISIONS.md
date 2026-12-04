@@ -1,0 +1,18 @@
+# Decisioni tecniche
+
+Baseline del PoC approvata con la chiusura di M1. I dettagli implementativi saranno confermati nelle milestone successive.
+
+| ID | Decisione | Motivazione |
+|---|---|---|
+| D01 | .NET 10 / C# | Stack unico e semplicità |
+| D02 | Monolite modulare e CLI separata | Pochi deploy, responsabilità distinte |
+| D03 | SQL Server 2025 Standard Developer + EF Core/SQL Server | Integrità relazionale, transazioni, familiarità Microsoft; alternativa PostgreSQL documentata in ADR-0003 |
+| D04 | Blazor WebAssembly hosted come asset della API | UI responsive, REST e SignalR; niente server UI separato |
+| D05 | Mock provider persistente in SQL Server 2025 | Simulazione riproducibile anche tra processi |
+| D06 | Tabella Jobs persistente | Niente broker nel POC |
+| D07 | SignalR con polling eventi lato API | Il worker è un processo distinto; recupero via REST |
+| D08 | Zensical + Pages | Documentazione statica e Mermaid |
+| D09 | Un amministratore demo, nessuna autenticazione reale | Perimetro locale e sintetico |
+| D10 | Importi EUR, decimal, timestamp UTC | Precisione e consistenza |
+
+SQL Server 2025 Standard Developer è approvato per sviluppo e test; verificare immagine/versione e claim atomico dei job prima dell’implementazione. Vedere ADR-0003. Prima di M2: schema definitivo e locking dei job. Prima di M5: validare modello hosting Blazor. Prima di M7: licenza, visibilità repository e pubblicazione. Non implementare F24, carte, lending o contabilità completa.
