@@ -2,7 +2,7 @@
 
 ## Stato al 2026-12-04
 
-M0 completata. Il 2026-12-04 il responsabile tecnico ha approvato il consolidamento documentale e confermato il soddisfacimento dei criteri di accettazione di M1 — Project Foundation, che è completata. Il commit dei contenuti progettuali resta da eseguire su richiesta esplicita. Il repository contiene le specifiche e la configurazione documentale. I progetti C#, il database e i test applicativi sono previsti dalle milestone successive.
+M0 completata. Il 2026-12-04 il responsabile tecnico ha approvato il consolidamento documentale e confermato il soddisfacimento dei criteri di accettazione di M1 — Project Foundation, che è completata. Il primo commit dei contenuti progettuali è già presente nella cronologia del repository. Il repository contiene le specifiche e la configurazione documentale. I progetti C#, il database e i test applicativi sono previsti dalle milestone successive.
 
 ## Aggiornamenti M1
 
@@ -20,6 +20,12 @@ M0 completata. Il 2026-12-04 il responsabile tecnico ha approvato il consolidame
 - Verificati `--version` e `-m venv --help` con l'interprete Python 3.14.5 nel percorso indicato nel README. Riutilizzato il virtual environment esistente.
 - `git check-ignore -v` conferma le esclusioni e il mantenimento di `appsettings.Development.json` e `.env.example` tra i possibili file condivisi. `git diff --check` superato. Git ha segnalato la futura conversione LF/CRLF per `.gitignore` e `README.md`.
 - La pipeline GitHub Actions e il rendering Mermaid in browser restano da verificare. Build e test applicativi non applicabili a M1. Nessun commit, push o deploy eseguito.
+
+## Presentazione del repository
+
+- Riorganizzato `README.md` per i visitatori. La panoramica punta a `docs/index.md` e lo stato distingue le specifiche disponibili dalle funzionalità previste.
+- Rinominata la pagina in `docs/security-and-reliability.md` per evitare il riconoscimento automatico come policy GitHub. Aggiornati `docs/architecture.md` e `zensical.toml`, con la stessa posizione della voce «Sicurezza e affidabilità».
+- `.\.venv\Scripts\zensical.exe build --clean --strict` riuscita senza warning. Verificati 18 collegamenti Markdown locali, il riferimento nell'HTML generato, l'identità del contenuto rinominato a parità di terminatori di riga e l'assenza di riferimenti o copie obsolete nelle sorgenti e nel sito generato. `git diff --check` superato. La presentazione sul repository remoto resta da verificare dopo la pubblicazione delle modifiche.
 
 ## Prossima milestone
 

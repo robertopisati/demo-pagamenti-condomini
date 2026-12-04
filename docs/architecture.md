@@ -113,4 +113,4 @@ Errori con Problem Details, DTO espliciti, nessuna modifica diretta dello stato.
 
 Questa architettura è un esercizio indipendente, non una roadmap di sostituzione. Prima di proporre cambiamenti a un prodotto reale occorrerebbe conoscere codice e infrastruttura esistenti, vincoli commerciali e normativi, contratti dei partner, processi di rilascio, competenze disponibili, costi e rischi operativi. L'assessment dovrebbe distinguere ciò che funziona e va preservato da ciò che richiede interventi, stabilendo priorità con la direzione e criteri misurabili di accettazione. Solo dopo tale analisi avrebbe senso definire sequenza, risorse, responsabilità e tempi. Non si assumono criticità di piattaforme non esaminate.
 
-Le scelte principali sono riepilogate negli [ADR](adr/0001-modular-monolith.md); i rischi e i controlli sono approfonditi nella pagina [Sicurezza e affidabilità](security.md).
+Le scelte principali sono riepilogate negli [ADR](adr/0001-modular-monolith.md); i rischi e i controlli sono approfonditi nella pagina [Sicurezza e affidabilità](security-and-reliability.md).
