@@ -277,7 +277,15 @@ Lavorare su una sola milestone o attività esplicitamente autorizzata alla volta
 
 ## 11. Versionamento e pubblicazione
 
-Utilizzare Git secondo le prassi consolidate di sviluppo collaborativo.
+Da M2 adottare GitHub Flow semplificato.
+
+- Mantenere `main` stabile e svolgere lo sviluppo sui branch di lavoro.
+- Creare il branch di lavoro da `main` aggiornato da `origin/main`, con un nome descrittivo preceduto da `feature/`, `fix/`, `docs/` o `chore/`.
+- Usare di norma un branch dedicato per ogni milestone.
+- Eseguire sviluppo, verifiche e commit sul branch di lavoro.
+- Integrare in `main` tramite Pull Request dopo il superamento delle verifiche e con autorizzazione esplicita al merge.
+- Dopo il merge, verificare che la Pull Request sia integrata e che il branch non contenga lavoro da conservare prima di eliminarlo.
+- Ogni aggiornamento di `main` avvia il workflow di pubblicazione automatica della documentazione su GitHub Pages.
 
 - Mantenere le modifiche piccole, coerenti e facilmente revisionabili.
 - Utilizzare messaggi di commit secondo la convenzione Conventional Commits.

@@ -1,5 +1,15 @@
 # Passaggio di consegne
 
+## M2 — Data Layer — 2026-12-05
+
+- `git pull --ff-only origin main` ha confermato che `main` era aggiornato. Creato `feature/m2-data-layer` e codificato in `AGENTS.md` il GitHub Flow semplificato, con Pull Request verso `main` e autorizzazioni esplicite per commit, push e merge. GitHub CLI non era disponibile nel PATH di questa sessione. Il lavoro è locale e in revisione.
+- Aggiunti `CondoPaymentManager.sln`, le librerie Core e Infrastructure, il progetto xUnit, `compose.yaml`, `.env.example` e il manifest locale `dotnet-tools.json`. Aggiornati `README.md`, `CONTEXT.md` e `docs/data-model.md`. EF Core e `dotnet-ef` sono allineati a 10.0.15.
+- Il modello contiene otto tabelle, con FK senza cascade, unicità di fatture, disposizioni, job, notifiche e transazioni mock, vincoli per EUR e timestamp UTC, importi `decimal(18,2)` validati prima della persistenza, indici sulle scadenze e sui job e `rowversion` sulle disposizioni. La migrazione iniziale include un seed con identificativi fissi per un amministratore, due condomini, due fornitori e due fatture sintetiche.
+- Verificati WSL 3.0.5 con modalità predefinita WSL 2, Docker Desktop 4.101.0 installato tramite WinGet e Compose 5.8.1. Dopo l’accettazione della licenza SQL Server, `docker compose config --quiet` e `docker compose up -d --wait` sono riusciti. Il motore ha restituito SQL Server 2025 Standard Developer, build 17.0.5065.9 (CU11), raggiungibile su `127.0.0.1:14333`. Compose usa l’immagine ufficiale con tag mobile `2025-latest` e un volume persistente. Le credenziali locali in `.env` sono escluse da Git.
+- `dotnet restore`, `dotnet tool restore` e `dotnet build --no-restore` riusciti, build con zero avvisi e zero errori. `dotnet ef migrations has-pending-model-changes` non ha rilevato differenze e `dotnet ef migrations script --idempotent` ha generato lo script. `dotnet ef database update` ha applicato `20261205104017_InitialDataLayer` da zero e alla seconda esecuzione non ha applicato modifiche.
+- `dotnet test --no-build --no-restore` con connessione al container ha superato 12 test su 12, 8 unitari e 4 di integrazione. Verificati seed, FK, importi, valuta, vincoli anti-duplicazione, scrittura con `rowversion` obsoleta e aggiornamento condizionale concorrente del job. I test rimuovono i propri database temporanei. `zensical build --clean --strict` riuscito. La cache .NET è stata spostata da `.cache/` ad `artifacts/` per evitare la pulizia di Zensical.
+- API, Worker CLI, provider simulato e frontend appartengono alle milestone successive. Il test di concorrenza dimostra l’aggiornamento condizionale del job. Recupero delle lease e riconciliazione restano in M4. I criteri tecnici di M2 sono verificati e la chiusura formale attende la revisione del responsabile tecnico.
+
 ## Pubblicazione della documentazione — 2026-12-05
 
 - Consolidamento successivo a M1. GitHub Pages è attivo. `.github/workflows/documentation.yml` conserva Ubuntu 24.04 e Python 3.14.5, esegue la build Zensical in modalità strict e carica e pubblica l'artefatto solo per push e avvii manuali da `main`, senza parametro `publish`. Le pull request e gli avvii manuali da altri branch eseguono solo la build.
@@ -34,12 +44,11 @@ M0 completata. Il 2026-12-04 il responsabile tecnico ha approvato il consolidame
 - Rinominata la pagina in `docs/security-and-reliability.md` per evitare il riconoscimento automatico come policy GitHub. Aggiornati `docs/architecture.md` e `zensical.toml`, con la stessa posizione della voce «Sicurezza e affidabilità».
 - `.\.venv\Scripts\zensical.exe build --clean --strict` riuscita senza warning. Verificati 18 collegamenti Markdown locali, il riferimento nell'HTML generato, l'identità del contenuto rinominato a parità di terminatori di riga e l'assenza di riferimenti o copie obsolete nelle sorgenti e nel sito generato. `git diff --check` superato. La presentazione sul repository remoto resta da verificare dopo la pubblicazione delle modifiche.
 
-## Prossima milestone
+## Avvio di M2
 
-M2 — Data Layer, da avviare su indicazione del responsabile tecnico. La chiusura M1 ha allineato lo stato in `ROADMAP.md`, `README.md` e `DECISIONS.md`.
+M2 — Data Layer è stata avviata su indicazione del responsabile tecnico. La chiusura M1 aveva allineato lo stato in `ROADMAP.md`, `README.md` e `DECISIONS.md`.
 
 ## Attività rinviate
 
-- **M2** — verificare Docker, Compose e l'edizione effettiva di SQL Server. Sottoporre il piano M2 al responsabile tecnico prima di implementarlo.
 - **M4** — definire i dettagli del claim, del recupero delle lease e della ripianificazione, verificando lookup inconcludenti e completamenti tardivi.
 - **M6** — un cursore del dispatcher che avanza per ID può saltare un evento se il suo commit diventa visibile in ritardo. Verificare commit concorrenti fuori ordine, riavvio del dispatcher, recupero REST dopo la riconnessione e deduplica degli aggiornamenti.
