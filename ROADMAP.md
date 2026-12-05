@@ -6,7 +6,7 @@ Piano di lavoro interno per il solo esercizio dimostrativo; non è una roadmap d
 |---|---|---|
 | M0 — Environment Setup | Completata | SDK, Git, VS Code, Codex e clone funzionanti |
 | M1 — Project Foundation | Completata | Documenti coerenti, sito compilabile, primo commit approvato |
-| M2 — Data Layer | Da fare | Compose avvia SQL Server 2025, migrazioni da DB vuoto, seed deterministico, FK e importi validati |
+| M2 — Data Layer | Completata | Compose avvia SQL Server 2025, migrazioni da DB vuoto, seed deterministico, FK e importi validati |
 | M3 — REST API | Da fare | Liste anagrafiche, creazione fattura, approvazione atomica e OpenAPI; test errori |
 | M4 — Payment Engine | Da fare | CLI processa job, mock persistente, timeout e riconciliazione, doppia esecuzione senza duplicati; test concorrenti |
 | M5 — Frontend | Da fare | Due viewport, liste, inserimento fattura web e approvazione mobile via REST |

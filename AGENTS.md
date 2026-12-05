@@ -272,6 +272,7 @@ Lavorare su una sola milestone o attività esplicitamente autorizzata alla volta
 - Revisionare le modifiche apportate.
 - Aggiornare la documentazione interessata.
 - Aggiornare `HANDOFF.md` per le attività che prevedono modifiche.
+- Dopo la verifica dei criteri e l’approvazione esplicita della chiusura, segnare la milestone come completata in `ROADMAP.md` e registrare gli esiti in `HANDOFF.md`. Includere entrambi gli aggiornamenti nel commit finale del branch di lavorazione, così che implementazione e chiusura confluiscano in `main` tramite la stessa Pull Request.
 - Segnalare eventuali limitazioni, rischi o attività residue.
 - Attendere la revisione e l'approvazione umana.
 
