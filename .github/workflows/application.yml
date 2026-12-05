@@ -1,0 +1,39 @@
+name: Application
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    name: .NET build and SQL Server tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore
+      - run: dotnet build --configuration Release --no-restore
+      - name: Start SQL Server for integration tests
+        shell: bash
+        run: |
+          password="Aa1!$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          ACCEPT_EULA=Y MSSQL_SA_PASSWORD="$password" docker compose up -d --wait --wait-timeout 180
+          echo "CONDO_SQLSERVER_TEST_CONNECTION=Server=127.0.0.1,14333;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
+      - name: Run unit and integration tests
+        shell: bash
+        run: |
+          test -n "$CONDO_SQLSERVER_TEST_CONNECTION"
+          dotnet test --configuration Release --no-build --no-restore
+      - name: Stop SQL Server
+        if: always()
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: teardown-only
+        run: docker compose down --volumes

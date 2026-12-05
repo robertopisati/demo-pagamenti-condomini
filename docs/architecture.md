@@ -95,19 +95,22 @@ La modularità logica mantiene una via evolutiva: estrarre un componente solo a 
 
 Solution: `CondoPaymentManager.sln` (o formato `.slnx` se scelto esplicitamente). Core non dipende da API, UI o worker; Infrastructure implementa i contratti applicativi. API e worker compongono le dipendenze. Non è prevista una seconda applicazione per la vista mobile.
 
-## API indicative
+## API di Payment Management
 
 | Metodo | Risorsa | Scopo |
 |---|---|---|
 | GET | /api/condos | Lista condomini |
 | GET | /api/suppliers | Lista fornitori |
-| GET / POST | /api/invoices | Elenco / registrazione |
-| POST | /api/invoices/{id}/approve | Crea o restituisce disposizione autorizzata |
-| GET | /api/payments | Stato disposizioni |
+| GET / POST | /api/invoices | Elenco / registrazione di una fattura |
+| GET | /api/invoices/{id} | Dettaglio fattura |
+| POST | /api/invoices/{id}/approve | Crea una disposizione autorizzata o restituisce quella esistente |
+| GET | /api/payments | Elenco disposizioni e stati |
+| GET | /api/payments/{id} | Dettaglio disposizione e stato |
 | GET | /api/payments/{id}/events | Storico |
-| GET | /api/notifications | Notifiche persistenti |
 
-Errori con Problem Details, DTO espliciti, nessuna modifica diretta dello stato. Gli endpoint sono indicativi e i contratti dettagliati saranno verificati in implementazione.
+L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e pubblica il contratto in `/openapi/v1.json`. La creazione della disposizione, dell’evento iniziale e del job avviene in una sola transazione. Una richiesta concorrente che perde la gara sul vincolo univoco della fattura legge la disposizione esistente dopo il rollback e ne restituisce lo stato corrente. La consultazione delle notifiche è prevista con M6.
+
+Il profilo locale Development espone Swagger UI su `/swagger` per provare gli endpoint. La stringa di connessione può essere configurata nei segreti utente .NET o tramite variabile d’ambiente.
 
 ## Evoluzione e valutazione di una piattaforma esistente
 

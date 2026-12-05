@@ -1,5 +1,18 @@
 # Passaggio di consegne
 
+## M3 — REST API — 2026-12-05
+
+- Aggiunta Swagger UI in Development tramite il solo pacchetto `Swashbuckle.AspNetCore.SwaggerUI` 11.0.1. La pagina `/swagger` usa il documento ASP.NET Core su `/openapi/v1.json` e la validazione remota è disattivata per la demo locale. `dotnet restore`, build senza avvisi ed errori e 19 test su 19 superati. Verificati su Kestrel la pagina, il collegamento al documento e la risposta di `GET /api/condos` con SQL Server.
+
+- Corretto l’avvio da IDE e da nuove sessioni PowerShell. Il profilo Development in `Properties/launchSettings.json` legge `ConnectionStrings:CondoPaymentManager` dai segreti utente .NET, configurati localmente con `dotnet user-secrets set` usando le credenziali esistenti di M2. Il README documenta la configurazione iniziale. Verificato `dotnet run` senza variabile di connessione su una porta di prova, con `GET /api/condos` HTTP 200 e due condomini. Build con zero avvisi ed errori e 19 test su 19 superati.
+
+- M3 completata con approvazione del responsabile tecnico. La chiusura è inclusa nel commit finale di `feature/m3-rest-api`, creato da `main` sincronizzato a `2cfce4d`. La prossima milestone in roadmap è M4 — Payment Engine.
+- `CondoPaymentManager.sln` include il progetto API ASP.NET Core .NET 10. Core contiene regole, servizi e contratto di persistenza del Payment Management. Infrastructure li collega a EF Core. L’API espone anagrafiche in sola lettura, fatture, comando di approvazione, disposizioni e storico, con DTO espliciti, Problem Details, logging strutturato e OpenAPI. Il README documenta l’avvio su loopback e le chiamate manuali. Aggiornata la pagina di architettura.
+- L’approvazione salva disposizione, evento e job con una sola `SaveChangesAsync`. Il vincolo univoco impedisce duplicati e la richiesta concorrente rilegge la disposizione dopo il rollback. La disponibilità del job corrisponde all’inizio della giornata Europe/Rome convertito in UTC. `dotnet ef migrations has-pending-model-changes` non ha rilevato modifiche allo schema M2.
+- `dotnet restore`, `dotnet build -c Release --no-restore` e `dotnet test -c Release --no-build --no-restore` sono riusciti. Build con zero avvisi ed errori, 19 test su 19 superati, inclusi 8 test su SQL Server reale. La suite HTTP verifica anche due richieste sincronizzate prima delle scritture e il rollback quando fallisce l’inserimento del job. La prova Kestrel su loopback ha verificato OpenAPI, anagrafiche, registrazione con HTTP 201, approvazione ripetuta, stato e storico. Il database temporaneo della prova è stato eliminato. `zensical build --clean --strict` e `git diff --check` superati.
+- `.github/workflows/application.yml` aggiunge il job `.NET build and SQL Server tests` per PR verso `main` e push su `main`, usando Compose sul runner. Verificato tramite API GitHub che il ruleset attivo di `main` richiede una PR, la risoluzione delle conversazioni e il controllo `build` della documentazione. L’esecuzione di Actions va verificata sulla prima PR di M3. Rendere obbligatorio il nuovo job richiede una modifica approvata del ruleset.
+- Worker CLI, provider simulato, frontend e distribuzione delle notifiche rimangono nelle milestone successive.
+
 ## M2 — Data Layer — 2026-12-05
 
 - M2 è completata con approvazione del responsabile tecnico. La PR #1 è stata integrata in `main` con il merge `419866c`. Dopo il riavvio di Windows, Docker Compose ha riavviato il container esistente e SQL Server ha confermato la persistenza della migrazione e del seed. Build senza avvisi o errori, 12 test superati e build Zensical strict riuscita.
