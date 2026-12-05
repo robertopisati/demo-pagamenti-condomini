@@ -1,11 +1,62 @@
-# Note operative — pubblicazione
+# Pubblicazione della documentazione
 
-La documentazione è generata da Zensical a partire da `docs/`. La pipeline GitHub Actions compila il sito su push e pull request; il deploy è esclusivamente manuale da main. Solo la cartella `site/` viene pubblicata, non i file operativi alla radice (che saranno comunque leggibili se il repository diventa pubblico).
+La documentazione del progetto è pubblicata tramite GitHub Pages:
 
-1. Verificare build locale e contenuti. Prima di rendere pubblico il repository, rivedere anche `notes/`, `prompts/` e i documenti operativi versionati, che diventerebbero accessibili con il resto del repository. Mantenere il repository privato fino alla revisione.
-2. Quando autorizzato, scegliere visibilità e licenza. GitHub Pages per repository privati dipende dal piano GitHub; la visibilità del sito è distinta da quella del repository.
-3. In Settings → Pages scegliere GitHub Actions come Source.
-4. In Actions → Documentation → Run workflow, scegliere main e abilitare `publish`.
-5. Verificare l'URL restituito dal job di deploy. Non pubblicare dati reali, segreti o branding di terzi.
+https://robertopisati.github.io/demo-pagamenti-condomini/
 
-Riferimenti: [Zensical](https://zensical.org/docs/), [pubblicazione](https://zensical.org/docs/publish-your-site/), [GitHub Pages](https://docs.github.com/en/pages).
+## Configurazione
+
+- Generatore del sito: Zensical.
+- Sorgenti: directory `docs/`.
+- Configurazione: `zensical.toml`.
+- Ambiente di compilazione: Ubuntu 24.04 e Python 3.14.5.
+- Pipeline CI/CD: `.github/workflows/documentation.yml`.
+- Hosting: GitHub Pages.
+
+Nelle impostazioni del repository (Settings → Pages),
+la sorgente di pubblicazione è impostata su GitHub Actions.
+
+## Pubblicazione automatica
+
+La pipeline viene eseguita automaticamente a ogni push
+sul branch `main` e in occasione delle pull request.
+
+| Evento | Build | Deploy |
+|---|---|---|
+| Push su main | Sì | Sì |
+| Pull request | Sì | No |
+| Avvio manuale da main | Sì | Sì |
+| Avvio manuale da altro branch | Sì | No |
+
+La pubblicazione avviene soltanto se la compilazione
+della documentazione termina correttamente.
+
+## Avvio manuale
+
+Se necessario, è possibile avviare manualmente la pipeline:
+
+1. Aprire la scheda Actions del repository.
+2. Selezionare il workflow Documentation.
+3. Selezionare Run workflow.
+4. Selezionare il branch main.
+5. Avviare il workflow.
+
+## Verifica della pubblicazione
+
+Controllare nella scheda Actions che entrambi i job,
+build e deploy, siano terminati con successo.
+Aprire l’URL riportato dal job di deploy e verificare la pagina iniziale.
+
+Il push su `main` richiede l’autorizzazione prevista dalle [direttive operative](../AGENTS.md)
+e avvia la pubblicazione automatica della documentazione.
+
+Gli artefatti generati nella directory `site/` non devono
+essere versionati: vengono prodotti direttamente dalla pipeline.
+
+## Visibilità
+
+La documentazione pubblicata è accessibile pubblicamente.
+
+Prima di rendere pubblico il repository, verificare anche
+i documenti operativi, le note e i prompt, poiché la loro
+esclusione dal sito Zensical non li rende privati su GitHub.

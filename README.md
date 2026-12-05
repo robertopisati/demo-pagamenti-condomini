@@ -20,10 +20,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 ## Documentazione
 
-- [Panoramica della documentazione](docs/index.md)
-- [Analisi funzionale](docs/business-analysis.md) e [requisiti](docs/requirements.md)
-- [Workflow del pagamento](docs/payment-workflow.md) e [modello dati](docs/data-model.md)
-- [Architettura applicativa](docs/architecture.md) e [sicurezza e affidabilità](docs/security-and-reliability.md)
+- [Sito della documentazione su GitHub Pages](https://robertopisati.github.io/demo-pagamenti-condomini/)
 
 ## Stack tecnologico
 

@@ -1,5 +1,12 @@
 # Passaggio di consegne
 
+## Pubblicazione della documentazione — 2026-12-05
+
+- Consolidamento successivo a M1. GitHub Pages è attivo. `.github/workflows/documentation.yml` conserva Ubuntu 24.04 e Python 3.14.5, esegue la build Zensical in modalità strict e carica e pubblica l'artefatto solo per push e avvii manuali da `main`, senza parametro `publish`. Le pull request e gli avvii manuali da altri branch eseguono solo la build.
+- La sezione «Documentazione» di `README.md` contiene solo il link al sito pubblico. `CONTEXT.md`, `DECISIONS.md` e `notes/publishing.md` descrivono l'automazione e le relative procedure operative.
+- `.\.venv\Scripts\python.exe --version` ha confermato Python 3.14.5. `.\.venv\Scripts\zensical.exe build --clean --strict` è riuscito senza segnalazioni. Verificati il parsing YAML, sei combinazioni di evento e ref, l'URL canonico in `site/index.html`, l'esclusione dell'output con `git check-ignore` e l'assenza di riferimenti obsoleti con `git grep`. `git diff --check` superato con avvisi sui terminatori di riga.
+- `curl.exe -IL` ha ricevuto HTTP 200 dal sito già pubblicato. L'esecuzione del workflow aggiornato su GitHub resta da verificare dopo il push autorizzato. Build e test applicativi non applicabili. Commit e push in attesa di autorizzazione.
+
 ## Stato al 2026-12-04
 
 M0 completata. Il 2026-12-04 il responsabile tecnico ha approvato il consolidamento documentale e confermato il soddisfacimento dei criteri di accettazione di M1 — Project Foundation, che è completata. Il primo commit dei contenuti progettuali è già presente nella cronologia del repository. Il repository contiene le specifiche e la configurazione documentale. I progetti C#, il database e i test applicativi sono previsti dalle milestone successive.
