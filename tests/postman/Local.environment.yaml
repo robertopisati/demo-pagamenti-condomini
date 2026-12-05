@@ -1,0 +1,28 @@
+name: Local
+values:
+  - key: baseUrl
+    value: 'https://localhost:5443'
+  - key: demoUserName
+    value: demo-admin
+  - key: demoPassword
+    value: ''
+  - key: expiredAccessToken
+    value: ''
+  - key: condoId
+    value: ''
+  - key: supplierId
+    value: ''
+  - key: invoiceNumber
+    value: ''
+  - key: invoiceId
+    value: ''
+  - key: actorId
+    value: ''
+  - key: paymentId
+    value: ''
+  - key: approvalEventId
+    value: ''
+  - key: missingId
+    value: ffffffff-ffff-4fff-bfff-ffffffffffff
+  - key: accessToken
+    value: ''

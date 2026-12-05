@@ -13,6 +13,7 @@ I requisiti derivano dallo scenario dell'[analisi funzionale](business-analysis.
 | F05 | Consultare stato e storico degli eventi; ricevere notifiche persistenti e aggiornamenti su desktop e mobile. | Entrambe le finestre mostrano lo stato aggiornato e la stessa notifica senza duplicazioni; dopo disconnessione recuperano i dati via REST. |
 | F06 | Impedire duplicazioni della disposizione e del movimento simulato anche in caso di ripetizione del batch o concorrenza. | Esecuzioni ripetute o concorrenti non generano più di una transazione mock per pagamento. |
 | F07 | Distinguere il rifiuto definitivo dall'esito incerto; verificare l'esito incerto senza reinviare alla cieca. | Rifiuto porta a Failed; timeout dopo accettazione porta a Unknown; riconciliazione recupera l'esito e il riferimento senza generare un altro movimento. |
+| F08 | Accedere con l’account amministratore demo da desktop e mobile. | Il login HTTPS rilascia un JWT temporaneo. Le API applicative richiedono un token valido e autorizzato. |
 
 ## Requisiti non funzionali
 
@@ -20,11 +21,11 @@ I requisiti derivano dallo scenario dell'[analisi funzionale](business-analysis.
 |---|---|---|
 | NF01 | Riproducibilità | Ambiente locale e dati seed avviabili e ripristinabili con istruzioni documentate. |
 | NF02 | Integrità dei dati | Vincoli relazionali, importi decimali, transazioni atomiche per modifiche correlate e controllo delle transizioni concorrenti. |
-| NF03 | Tracciabilità | Storico persistente dei pagamenti con data, stato, identificativi di correlazione e riferimenti simulati; log senza segreti. |
+| NF03 | Tracciabilità | Storico persistente dei pagamenti con data, stato, identificativi di correlazione e riferimenti simulati, identificativo dell’attore autenticato per registrazione e approvazione e log senza segreti. |
 | NF04 | Testabilità | Test automatici delle regole di business e dei casi di successo, rifiuto, timeout, duplicazione e concorrenza su database reale di test. |
 | NF05 | Usabilità responsive | Consultazione utilizzabile in viewport desktop e mobile, registrazione sul desktop e approvazione sul mobile, senza applicazione nativa. |
 | NF06 | Manutenibilità | Separazione delle responsabilità, adapter per il provider, contratti API espliciti, codice leggibile e documentazione coerente. |
-| NF07 | Sicurezza applicativa | Validazione server-side, assenza di credenziali finanziarie reali, accesso locale e protezione degli stati finanziari da modifiche arbitrarie. |
+| NF07 | Sicurezza applicativa | Validazione server-side, assenza di credenziali finanziarie reali, accesso HTTPS locale, validazione JWT, distinzione tra accesso mancante e permesso insufficiente, limitazione dei tentativi di login e protezione degli stati finanziari da modifiche arbitrarie. |
 | NF08 | Recuperabilità degli esiti | Job e notifiche persistenti; perdita della risposta esterna o della connessione client non cancella lo stato già registrato. |
 
 ## Vincoli del modello

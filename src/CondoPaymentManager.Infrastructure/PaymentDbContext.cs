@@ -1,11 +1,12 @@
 using CondoPaymentManager.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 namespace CondoPaymentManager.Infrastructure;
 
-public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options) : DbContext(options)
+public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options) : IdentityUserContext<ApplicationUser, Guid>(options)
 {
-    public DbSet<DemoUser> Users => Set<DemoUser>();
+    public DbSet<DemoUser> DemoUsers => Set<DemoUser>();
     public DbSet<Condo> Condos => Set<Condo>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
@@ -22,6 +23,10 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<ApplicationUser>().HasOne<DemoUser>().WithOne()
+            .HasForeignKey<ApplicationUser>(x => x.Id).OnDelete(DeleteBehavior.NoAction);
+
         modelBuilder.Entity<DemoUser>(entity =>
         {
             entity.ToTable("users");
@@ -52,6 +57,7 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
             });
             entity.HasOne<Condo>().WithMany().HasForeignKey(x => x.CondoId).OnDelete(DeleteBehavior.NoAction);
             entity.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<DemoUser>().WithMany().HasForeignKey(x => x.RegisteredByUserId).OnDelete(DeleteBehavior.NoAction);
             entity.Property(x => x.InvoiceNumber).HasMaxLength(Invoice.NumberMaxLength);
             entity.HasIndex(x => new { x.CondoId, x.SupplierId, x.InvoiceNumber }).IsUnique();
             entity.HasIndex(x => x.DueDate);
@@ -83,6 +89,7 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
                 table.HasCheckConstraint("CK_payment_events_CreatedAt", "DATEPART(TZOFFSET, [CreatedAt]) = 0");
             });
             entity.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<DemoUser>().WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.NoAction);
             entity.Property(x => x.EventType).HasMaxLength(64);
             entity.HasIndex(x => new { x.PaymentId, x.CreatedAt });
         });

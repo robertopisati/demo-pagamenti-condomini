@@ -1,0 +1,41 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "condoId": "{{condoId}}",
+      "supplierId": "{{supplierId}}",
+      "invoiceNumber": "{{invoiceNumber}}",
+      "amount": 42.12,
+      "dueDate": "2030-07-15"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      ["invoiceId", "actorId", "paymentId", "approvalEventId"].forEach(key => pm.environment.unset(key));
+      pm.environment.set("invoiceNumber", "POSTMAN-" + pm.variables.replaceIn("{{$guid}}"));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      pm.test("Fattura persistita, Location e attore di registrazione", () => {
+          const row = pm.response.json();
+          pm.expect(row.id).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+          pm.expect(row.condoId).to.equal(pm.environment.get("condoId"));
+          pm.expect(row.supplierId).to.equal(pm.environment.get("supplierId"));
+          pm.expect(row.invoiceNumber).to.equal(pm.environment.get("invoiceNumber"));
+          pm.expect(row.amount).to.equal(42.12);
+          pm.expect(row.dueDate).to.equal("2030-07-15");
+          pm.expect(row.createdAt).to.match(/(?:Z|\+00:00)$/);
+          pm.expect(row.registeredByUserId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+          pm.expect(pm.response.headers.get("Location")).to.equal("/api/invoices/" + row.id);
+          pm.environment.set("invoiceId", row.id);
+          pm.environment.set("actorId", row.registeredByUserId);
+      });
+    language: text/javascript
+order: 4000

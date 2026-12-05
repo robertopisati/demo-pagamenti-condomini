@@ -1,0 +1,3 @@
+$kind: collection
+description: Il login salva il JWT nel valore locale di accessToken. Le richieste anonime escludono l'autenticazione ereditata.
+order: 1000

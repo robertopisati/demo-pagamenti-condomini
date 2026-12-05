@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Lista con la fattura della prova", () => {
+          const rows = pm.response.json();
+          pm.expect(rows).to.be.an("array");
+          const matches = rows.filter(row => row.id === pm.environment.get("invoiceId"));
+          pm.expect(matches).to.have.lengthOf(1);
+          pm.expect(matches[0].invoiceNumber).to.equal(pm.environment.get("invoiceNumber"));
+      });
+    language: text/javascript
+order: 3000

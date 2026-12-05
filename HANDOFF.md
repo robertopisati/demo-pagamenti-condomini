@@ -1,5 +1,14 @@
 # Passaggio di consegne
 
+## M3bis — Authentication & Authorization — 2026-12-05
+
+- Chiusura approvata dal responsabile tecnico sul branch `feature/m3bis-authentication`, creato da `main` a `517ca17`. M3bis è completata in `ROADMAP.md`. La prossima milestone è M4 — Payment Engine.
+- L’API introduce login HTTPS con `demo-admin`, provisioning tramite ASP.NET Core Identity, JWT HS256 da 15 minuti, policy amministratore, lockout SQL e rate limiting per IP. Registrazione e approvazione persistono il soggetto autenticato. La migrazione `20261205170644_AuthenticationAndAudit` collega le identità al profilo applicativo e conserva lo storico senza attribuzioni retroattive.
+- Verificati `dotnet restore`, build Release con zero avvisi ed errori e `dotnet test -c Release --no-build --no-restore` su SQL Server locale con 34 test superati e zero esclusioni. Verifiche EF `migrations has-pending-model-changes` e `migrations script --idempotent` riuscite. Sul database locale sono stati applicati la migrazione e il provisioning. I segreti utente .NET e il certificato di sviluppo attendibile consentono l’avvio in Development. Verificati Swagger, OpenAPI Bearer, login e lettura protetta.
+- La suite in `tests/postman/` usa il formato YAML v3. La conversione ha preservato 43 richieste, 50 script, l’ordine di sette cartelle e 13 variabili. Il replay HTTPS contro SQL Server ha coperto 42 richieste nella sequenza completa e 11 nello scenario End-to-End autonomo, con 109 asserzioni superate. Il database temporaneo è stato rimosso. Il JWT lasciato scadere resta una prova manuale e il caso con soggetto privo del permesso è verificato da xUnit.
+- Nel collaudo Postman è stato osservato `No Environment`, con `baseUrl` irrisolto. La guida mostra dove selezionare `Local` per l’invio singolo e nel Runner. Il responsabile tecnico ha confermato la risoluzione e autorizzato la chiusura. I conteggi riportati provengono dal replay locale. I valori sensibili dell’ambiente YAML sono vuoti e le impostazioni del workspace Postman restano locali.
+- Aggiornati guida Postman, README, direttive operative, documentazione funzionale e architetturale, modello dati e ADR-0004. Zensical strict e `git diff --check` superati. L’ADR documenta i limiti del PoC, tra cui durata fissa dei token, revoca individuale assente e rate limiting per singola istanza. M5 e M6 includono rispettivamente login Blazor e hub autenticato.
+
 ## M3 — REST API — 2026-12-05
 
 - Aggiunta Swagger UI in Development tramite il solo pacchetto `Swashbuckle.AspNetCore.SwaggerUI` 11.0.1. La pagina `/swagger` usa il documento ASP.NET Core su `/openapi/v1.json` e la validazione remota è disattivata per la demo locale. `dotnet restore`, build senza avvisi ed errori e 19 test su 19 superati. Verificati su Kestrel la pagina, il collegamento al documento e la risposta di `GET /api/condos` con SQL Server.

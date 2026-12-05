@@ -12,7 +12,7 @@ Baseline del PoC approvata con la chiusura di M1. I dettagli implementativi sara
 | D06 | Tabella Jobs persistente | Niente broker nel POC |
 | D07 | SignalR con polling eventi lato API | Il worker è un processo distinto; recupero via REST |
 | D08 | Zensical + GitHub Pages con pubblicazione automatica da `main` | Documentazione statica e Mermaid, con verifica delle modifiche nelle pull request |
-| D09 | Un amministratore demo, nessuna autenticazione reale | Perimetro locale e sintetico |
+| D09 | Un amministratore demo con ASP.NET Core Identity e JWT Bearer | Autenticazione reale per il PoC locale, con policy API e tracciabilità delle operazioni. Vedere [ADR-0004](docs/adr/0004-authentication.md). |
 | D10 | Importi EUR, decimal, timestamp UTC | Precisione e consistenza |
 
 SQL Server 2025 Standard Developer è approvato per sviluppo e test; verificare immagine/versione e claim atomico dei job prima dell’implementazione. Vedere ADR-0003. Prima di M2: schema definitivo e locking dei job. Prima di M5: validare modello hosting Blazor. Prima di M7: licenza, visibilità repository e pubblicazione del PoC. Non implementare F24, carte, lending o contabilità completa.

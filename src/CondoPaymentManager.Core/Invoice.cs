@@ -10,5 +10,6 @@ public sealed class Invoice
     public required string InvoiceNumber { get; init; }
     public decimal Amount { get; init; }
     public DateOnly DueDate { get; init; }
+    public Guid? RegisteredByUserId { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
 }

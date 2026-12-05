@@ -1,0 +1,37 @@
+$kind: http-request
+url: "{{baseUrl}}/api/condos"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+auth:
+  type: bearer
+  credentials:
+    token: "{{alteredAccessToken}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      const token = pm.environment.get("accessToken") || "";
+      const parts = token.split(".");
+      if (parts.length !== 3 || !parts[2]) {
+          pm.test("Eseguire prima il login demo", () => pm.expect(parts.length === 3 && Boolean(parts[2])).to.equal(true));
+          pm.execution.skipRequest();
+      } else {
+          parts[2] = (parts[2][0] === "A" ? "B" : "A") + parts[2].slice(1);
+          pm.variables.set("alteredAccessToken", parts.join("."));
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 401", () => pm.response.to.have.status(401));
+      pm.test("Problem Details", () => {
+          pm.expect(pm.response.headers.get("Content-Type")).to.match(/^application\/problem\+json\b/i);
+          const problem = pm.response.json();
+          pm.expect(problem.status).to.equal(401);
+          pm.expect(problem.title).to.be.a("string").and.not.empty;
+          pm.expect(problem.traceId).to.be.a("string").and.not.empty;
+      });
+      pm.test("Challenge Bearer", () => {
+          pm.expect(pm.response.headers.get("WWW-Authenticate")).to.match(/^Bearer\b/i);
+      });
+    language: text/javascript
+order: 3000

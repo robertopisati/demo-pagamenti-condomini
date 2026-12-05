@@ -8,9 +8,10 @@ Piano di lavoro interno per il solo esercizio dimostrativo; non è una roadmap d
 | M1 — Project Foundation | Completata | Documenti coerenti, sito compilabile, primo commit approvato |
 | M2 — Data Layer | Completata | Compose avvia SQL Server 2025, migrazioni da DB vuoto, seed deterministico, FK e importi validati |
 | M3 — REST API | Completata | Liste anagrafiche, creazione fattura, approvazione atomica e OpenAPI; test errori |
+| M3bis — Authentication & Authorization | Completata | Account demo Identity, login HTTPS e JWT a scadenza breve, policy con 401/403, limitazione tentativi, attore persistito, migrazioni da zero e da M3, Swagger, suite Postman e test automatici |
 | M4 — Payment Engine | Da fare | CLI processa job, mock persistente, timeout e riconciliazione, doppia esecuzione senza duplicati; test concorrenti |
-| M5 — Frontend | Da fare | Due viewport, liste, inserimento fattura web e approvazione mobile via REST |
-| M6 — Notifications | Da fare | Entrambe le finestre ricevono aggiornamento; recupero dopo disconnessione; deduplica |
+| M5 — Frontend | Da fare | Login nelle due viewport, JWT in memoria, nuovo accesso alla scadenza, liste, inserimento fattura web e approvazione mobile via REST |
+| M6 — Notifications | Da fare | Hub autenticato, aggiornamento in entrambe le finestre, chiusura alla scadenza del JWT e riconnessione dopo il nuovo accesso, recupero REST e deduplica |
 | M7 — Quality & Delivery | Da fare | Build/test CI, avvio riproducibile, reset demo, revisione sicurezza e pubblicazione autorizzata |
 
 ## Regole

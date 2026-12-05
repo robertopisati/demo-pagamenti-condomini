@@ -12,7 +12,7 @@ nav = [
   { "Architettura" = [
     { "Architettura applicativa" = "architecture.md" },
     { "Sicurezza e affidabilità" = "security-and-reliability.md" },
-    { "Decisioni architetturali" = ["adr/0001-modular-monolith.md", "adr/0002-payment-idempotency.md", "adr/0003-relational-database.md"] }
+    { "Decisioni architetturali" = ["adr/0001-modular-monolith.md", "adr/0002-payment-idempotency.md", "adr/0003-relational-database.md", "adr/0004-authentication.md"] }
   ] },
   { "Modello dati" = "data-model.md" },
   { "Glossario" = "glossary.md" }

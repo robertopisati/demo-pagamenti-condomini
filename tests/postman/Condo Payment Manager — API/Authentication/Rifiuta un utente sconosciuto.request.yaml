@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "userName": "postman-unknown-{{$guid}}",
+      "password": "{{$guid}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 401", () => pm.response.to.have.status(401));
+      pm.test("Problem Details", () => {
+          pm.expect(pm.response.headers.get("Content-Type")).to.match(/^application\/problem\+json\b/i);
+          const problem = pm.response.json();
+          pm.expect(problem.status).to.equal(401);
+          pm.expect(problem.title).to.be.a("string").and.not.empty;
+          pm.expect(problem.traceId).to.be.a("string").and.not.empty;
+      });
+    language: text/javascript
+order: 3000

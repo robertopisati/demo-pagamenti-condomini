@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices/{{invoiceId}}"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Dati della fattura e attore conservati", () => {
+          const row = pm.response.json();
+          pm.expect(row.id).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+          pm.expect(row.condoId).to.equal(pm.environment.get("condoId"));
+          pm.expect(row.supplierId).to.equal(pm.environment.get("supplierId"));
+          pm.expect(row.invoiceNumber).to.equal(pm.environment.get("invoiceNumber"));
+          pm.expect(row.amount).to.equal(42.12);
+          pm.expect(row.dueDate).to.equal("2030-07-15");
+          pm.expect(row.createdAt).to.match(/(?:Z|\+00:00)$/);
+          pm.expect(row.registeredByUserId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+          pm.expect(row.id).to.equal(pm.environment.get("invoiceId"));
+          pm.expect(row.registeredByUserId).to.equal(pm.environment.get("actorId"));
+      });
+    language: text/javascript
+order: 5000

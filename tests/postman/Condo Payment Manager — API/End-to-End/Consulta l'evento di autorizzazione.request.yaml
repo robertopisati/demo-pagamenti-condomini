@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/api/payments/{{paymentId}}/events"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Un solo evento Authorized con l'attore autenticato", () => {
+          const rows = pm.response.json();
+          pm.expect(rows).to.be.an("array").with.lengthOf(1);
+          const row = rows[0];
+          pm.expect(row.id).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+          pm.expect(row.previousStatus).to.equal(null);
+          pm.expect(row.newStatus).to.equal("Authorized");
+          pm.expect(row.eventType).to.equal("Authorized");
+          pm.expect(row.correlationId).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+          pm.expect(row.createdAt).to.match(/(?:Z|\+00:00)$/);
+          pm.expect(row.actorUserId).to.equal(pm.environment.get("actorId"));
+          pm.environment.set("approvalEventId", row.id);
+      });
+    language: text/javascript
+order: 11000

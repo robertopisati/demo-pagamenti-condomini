@@ -1,0 +1,82 @@
+# Suite Postman del Condo Payment Manager
+
+La collection contiene le richieste per le nove operazioni REST di M3bis e un controllo del documento OpenAPI. Le prove usano l’API in Development, un database locale con dati sintetici e l’account `demo-admin`.
+
+## Avvio
+
+Dalla radice del repository, segui la [configurazione locale](../../README.md#database-locale) se Docker, la stringa di connessione o le migrazioni devono ancora essere configurati. La [sezione API REST locale](../../README.md#api-rest-locale) spiega come generare la chiave JWT, impostare la password di provisioning e rendere attendibile il certificato di sviluppo. Per un ambiente già configurato, esegui:
+
+```powershell
+docker compose up -d --wait
+dotnet run --project src/CondoPaymentManager.Api
+```
+
+L’API è disponibile su `https://localhost:5443`. Verifica che il profilo sia Development e che Swagger sia raggiungibile a `/swagger`. Mantieni abilitata la verifica TLS in Postman. Se il certificato locale risulta non attendibile, esegui `dotnet dev-certs https --trust` e riavvia Postman. Usa `localhost`, che corrisponde al certificato di sviluppo.
+
+## Apertura in Postman v12
+
+Questa suite usa il formato nativo **Collection v3**, con un file YAML per richiesta. In **Local Files**, Postman converte in YAML le collection v2.1 salvate in JSON quando le aggiungi a una cartella locale. La suite contiene già i file convertiti. [Formati delle collection Postman](https://learning.postman.com/latest-v-12/docs/use/use-collections/collections-schemas)
+
+1. Nell’app desktop apri **Local Files → Open Folder** e seleziona `tests/postman`. La collection è nella cartella `Condo Payment Manager — API` e l’ambiente è in [Local.environment.yaml](Local.environment.yaml). Apri la cartella intera per mantenere eredità Bearer, script di collection e ordine delle richieste.
+2. Se la cartella è già aperta e mostra la collection e l’ambiente, mantieni la configurazione esistente. Su un clone nuovo, se Postman non rileva i due elementi, crea `tests/postman/.postman/resources.yaml` con i percorsi qui sotto e riapri la cartella. I percorsi sono relativi a `.postman/`. [Configurazione dei percorsi in Native Git](https://learning.postman.com/docs/use/native-git/setup)
+3. Rimani nella vista locale. Il manifesto del workspace e il file delle variabili globali generato da Postman sono esclusi da Git.
+
+```yaml
+localResources:
+  collections:
+    - "../Condo Payment Manager — API"
+  environments:
+    - "../Local.environment.yaml"
+```
+
+## Variabili locali
+
+Nel selettore in alto a destra, sostituisci **No Environment** con **Local** e controlla che `{{baseUrl}}` si risolva in `https://localhost:5443`. Imposta il valore **locale** di `demoPassword` con la password provisionata per `demo-admin`. Usa il valore locale di `demoUserName` se devi modificare il nome inviato. Imposta `baseUrl` solo se hai cambiato la porta HTTPS. Usa un URL `https://localhost` senza slash finale.
+
+Il login imposta il valore locale di `accessToken` e la collection applica automaticamente l’autenticazione Bearer. Gli ID e il numero di fattura vengono popolati dalle richieste. `expiredAccessToken` serve soltanto per la prova manuale della scadenza.
+
+Se la password iniziale è ancora presente nei segreti utente, questo comando copia negli appunti solo quel valore:
+
+```powershell
+dotnet user-secrets list --project src/CondoPaymentManager.Api |
+    ForEach-Object {
+        if ($_ -match '^Authentication:DemoPassword = (.+)$') {
+            Set-Clipboard -Value $Matches[1]
+        }
+    }
+```
+
+Esegui le prove nella sessione desktop, in locale. Mantieni vuoti i valori condivisi di password e token, usa il Runner locale e lascia disattivati il salvataggio delle risposte del run e la persistenza dei valori del Runner. Il Runner conserva i valori durante la singola esecuzione. Per gli invii singoli, Postman conserva i valori locali nell’ambiente selezionato. Dopo le prove, svuota i valori locali di `accessToken` ed `expiredAccessToken`. Evita di condividere esportazioni di un ambiente valorizzato, risposte di login o output della console.
+
+## Collection Runner
+
+Per la verifica completa, seleziona la collection e scegli **Run**. Imposta **Functional → Local**, seleziona l’ambiente **Local** e avvia una singola iterazione mantenendo l’ordine delle cartelle. Per il solo flusso nominale, seleziona la cartella **End-to-End**, che include il proprio login.
+
+Ogni registrazione genera un numero `POSTMAN-<UUID>`. Il run completo crea due fatture sintetiche e le rispettive disposizioni, una nella sequenza funzionale e una nello scenario End-to-End. Le asserzioni di unicità filtrano per l’ID generato nel run. Le fatture restano nel database dopo la prova. Esegui lo scenario su un database dimostrativo senza elaborare le disposizioni generate durante il run.
+
+## Se una richiesta parte senza risposta o viene saltata
+
+- Se in alto a destra compare **No Environment** o `{{baseUrl}}` resta evidenziato come non risolto, seleziona **Local** prima di premere **Send**. Controlla la stessa selezione nella schermata del Runner. Il controllo preliminare salta l’invio se l’URL locale non è disponibile o non è HTTPS.
+- Esegui **Authentication → Controlla il contratto OpenAPI**. Attendi `200` prima di provare il login. Se Postman segnala un errore di connessione o di certificato, controlla prima che `https://localhost:5443/swagger` si apra e mantieni attiva la verifica TLS.
+- Se **Login demo** viene saltato, controlla che `demoUserName` e `demoPassword` abbiano un valore locale nell’ambiente attivo. Attendi `200` prima di inviare le richieste protette.
+
+## Invio manuale
+
+| Sequenza | Verifica |
+|---|---|
+| **Authentication → Login demo** | `200`, JWT Bearer valido 900 secondi e risposta con `Cache-Control: no-store`. Le altre richieste della cartella verificano credenziali incomplete (`400`), utente sconosciuto (`401`) e contratto OpenAPI. |
+| **Authorization** | Le richieste senza token, con token malformato o con firma alterata restituiscono `401` e challenge Bearer. La prova della firma alterata usa il token del login corrente. |
+| **Condos** e **Suppliers** | `200`, contenuto delle anagrafiche e acquisizione di `condoId` e `supplierId`. |
+| **Invoices** | Registra una fattura (`201`), consulta dettaglio e lista (`200`), poi verifica l’assenza di una disposizione prima dell’approvazione. Prova gli input non validi (`400`), il duplicato (`409`) e le risorse mancanti (`404`). |
+| **Payments** | Approva la fattura della prova (`200`), consulta la disposizione e l’evento iniziale, ripeti l’approvazione e verifica che ID della disposizione ed evento restino gli stessi. Le richieste per disposizioni mancanti restituiscono `404`. |
+
+Esegui le richieste dipendenti nell’ordine della cartella. In particolare, prova il duplicato subito dopo la registrazione o l’elenco, prima di registrare una nuova fattura. Se il token scade tra due richieste, ripeti **Login demo**. I dati della fattura già registrata restano disponibili nell’ambiente locale.
+
+## Scadenza, permessi e concorrenza
+
+- **Token scaduto.** Dopo un login riuscito copia localmente il token in `expiredAccessToken`. Attendi oltre 15 minuti dall’emissione e invia **Authorization → Rifiuta token scaduto (manuale)**. Attendi `401` con challenge Bearer. Se il valore è vuoto, il Runner salta questa richiesta.
+- **Permesso insufficiente.** Il `403` richiede un JWT valido per un soggetto privo del permesso amministratore. Il solo account demo emette token autorizzati. Il test xUnit `RejectsInvalidCredentialsAndEnforcesPolicy` copre anche il soggetto senza permesso.
+- **Lockout e rate limiting.** I test xUnit verificano il blocco dopo cinque password errate e il limite di dieci richieste di login al minuto per IP. La suite manuale usa credenziali incomplete o un nome sconosciuto; attendi il reset della finestra se più esecuzioni ravvicinate raggiungono il limite.
+- **Concorrenza reale.** Il retry Postman è sequenziale. `ConcurrentAndRepeatedApprovalsReturnSamePaymentAndOneEventAndJob` sincronizza due approvazioni concorrenti su SQL Server. Il rollback è verificato da `FailedJobInsertRollsBackApprovalAndReturnsGenericProblem`.
+
+Quando cambia una REST API, aggiorna richiesta, asserzioni e istruzioni interessate nella stessa modifica. Mantieni vuoti `demoPassword`, `accessToken` ed `expiredAccessToken` nel file YAML condiviso.

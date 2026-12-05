@@ -99,6 +99,7 @@ Solution: `CondoPaymentManager.sln` (o formato `.slnx` se scelto esplicitamente)
 
 | Metodo | Risorsa | Scopo |
 |---|---|---|
+| POST | /api/auth/login | Verifica le credenziali demo ed emette un JWT |
 | GET | /api/condos | Lista condomini |
 | GET | /api/suppliers | Lista fornitori |
 | GET / POST | /api/invoices | Elenco / registrazione di una fattura |
@@ -110,7 +111,7 @@ Solution: `CondoPaymentManager.sln` (o formato `.slnx` se scelto esplicitamente)
 
 L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e pubblica il contratto in `/openapi/v1.json`. La creazione della disposizione, dell’evento iniziale e del job avviene in una sola transazione. Una richiesta concorrente che perde la gara sul vincolo univoco della fattura legge la disposizione esistente dopo il rollback e ne restituisce lo stato corrente. La consultazione delle notifiche è prevista con M6.
 
-Il profilo locale Development espone Swagger UI su `/swagger` per provare gli endpoint. La stringa di connessione può essere configurata nei segreti utente .NET o tramite variabile d’ambiente.
+L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dell’account demo. Il JWT Bearer autentica le richieste successive e una policy riserva il Payment Management all’amministratore. L’API ricava l’attore dal claim `sub` e lo registra sulla fattura o sull’evento di approvazione. In Development, Swagger UI usa lo schema Bearer esposto da OpenAPI. Vedere [ADR-0004](adr/0004-authentication.md).
 
 ## Evoluzione e valutazione di una piattaforma esistente
 

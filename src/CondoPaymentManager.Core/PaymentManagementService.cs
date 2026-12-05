@@ -11,7 +11,7 @@ public sealed class PaymentManagementService(IPaymentManagementStore store, Time
     public static DateTimeOffset GetScheduledAt(DateOnly dueDate) =>
         TimeZoneInfo.ConvertTimeToUtc(dueDate.ToDateTime(TimeOnly.MinValue), Rome);
 
-    public async Task<InvoiceRegistration> RegisterAsync(RegisterInvoice request, CancellationToken cancellationToken)
+    public async Task<InvoiceRegistration> RegisterAsync(RegisterInvoice request, Guid actorUserId, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var number = request.InvoiceNumber?.Trim();
@@ -70,6 +70,7 @@ public sealed class PaymentManagementService(IPaymentManagementStore store, Time
             Amount = request.Amount,
             DueDate = request.DueDate,
             CreatedAt = clock.GetUtcNow(),
+            RegisteredByUserId = actorUserId,
         };
 
         return await store.TryAddInvoiceAsync(invoice, cancellationToken)
@@ -77,7 +78,7 @@ public sealed class PaymentManagementService(IPaymentManagementStore store, Time
             : new InvoiceRegistration(null, errors, IsDuplicate: true);
     }
 
-    public async Task<Payment?> ApproveAsync(Guid invoiceId, Guid correlationId, CancellationToken cancellationToken)
+    public async Task<Payment?> ApproveAsync(Guid invoiceId, Guid correlationId, Guid actorUserId, CancellationToken cancellationToken)
     {
         var existing = await store.FindPaymentByInvoiceAsync(invoiceId, cancellationToken);
         if (existing is not null)
@@ -110,6 +111,7 @@ public sealed class PaymentManagementService(IPaymentManagementStore store, Time
             NewStatus = PaymentStatus.Authorized,
             EventType = nameof(PaymentStatus.Authorized),
             CorrelationId = correlationId,
+            ActorUserId = actorUserId,
             CreatedAt = now,
         };
         var job = new Job

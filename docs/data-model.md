@@ -4,6 +4,9 @@ Il modello separa anagrafiche, fatture, disposizioni, storico e attività da ela
 
 ```mermaid
 erDiagram
+ USERS ||--o| ASP_NET_USERS : authenticates
+ USERS o|--o{ INVOICES : registers
+ USERS o|--o{ PAYMENT_EVENTS : acts
  USERS ||--o{ CONDOS : manages
  USERS ||--o{ NOTIFICATIONS : receives
  CONDOS ||--o{ INVOICES : receives
@@ -20,12 +23,14 @@ erDiagram
 | Users | display_name |
 | Condos | user_id FK, name |
 | Suppliers | name, external_code unique |
-| Invoices | condo_id FK, supplier_id FK, invoice_number, amount, due_date, created_at |
+| Invoices | condo_id FK, supplier_id FK, invoice_number, amount, due_date, created_at, RegisteredByUserId FK opzionale |
 | Payments | invoice_id FK unique, amount, currency, status, scheduled_at, idempotency_key unique, provider_reference nullable, row_version (`rowversion`), updated_at |
-| PaymentEvents | payment_id FK, previous_status nullable, new_status, event_type, correlation_id, created_at |
+| PaymentEvents | payment_id FK, previous_status nullable, new_status, event_type, correlation_id, created_at, ActorUserId FK opzionale |
 | Notifications | user_id FK, payment_event_id FK, message, created_at |
 | Jobs | payment_id FK, kind, status, available_at, lease_until, claim_token, attempts |
 | MockTransactions | payment_id FK unique, idempotency_key unique, amount, outcome, provider_reference unique, created_at |
+
+La migrazione M3bis aggiunge le tabelle ASP.NET Core Identity. La chiave primaria di `AspNetUsers` è anche una FK verso `users`. Identity gestisce hash, nome utente normalizzato, contatori di accesso e lockout. Lo store include le tabelle standard per claim, login e token; il PoC usa la sola autenticazione locale. Le nuove colonne di audit sono opzionali per conservare i record precedenti e per gli eventi automatici senza attore utente. Il provisioning applicativo crea l’account dopo la migrazione.
 
 Vincoli: importi positivi `decimal(18,2)`, valuta EUR, timestamp `datetimeoffset` (UTC), fattura univoca per condominio/fornitore/numero (semplificazione), notifiche univoche per utente/evento, job univoco per pagamento/tipo. Gli indici coprono la scadenza delle fatture e le coppie stato/disponibilità e stato/scadenza della lease dei job. `due_date` è una data civile. Per la pianificazione, la regola di demo convertirà l'inizio della giornata Europe/Rome nell'istante UTC `scheduled_at`. Le chiavi esterne bloccano le cancellazioni che lascerebbero record dipendenti.
 

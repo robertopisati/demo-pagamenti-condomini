@@ -10,7 +10,7 @@ internal sealed class TestDatabase(string connectionString) : IAsyncDisposable
 
     internal PaymentDbContext Open() => new(new DbContextOptionsBuilder<PaymentDbContext>().UseSqlServer(connectionString).Options);
 
-    internal static async Task<TestDatabase> CreateAsync()
+    internal static async Task<TestDatabase> CreateAsync(string? targetMigration = null)
     {
         var connection = new SqlConnectionStringBuilder(
             Environment.GetEnvironmentVariable(SqlServerFactAttribute.ConnectionVariable))
@@ -22,7 +22,7 @@ internal sealed class TestDatabase(string connectionString) : IAsyncDisposable
         await using var context = database.Open();
         try
         {
-            await context.Database.MigrateAsync();
+            await context.Database.MigrateAsync(targetMigration);
         }
         catch
         {

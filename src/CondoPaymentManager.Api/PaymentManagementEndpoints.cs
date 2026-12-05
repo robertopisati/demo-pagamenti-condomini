@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using CondoPaymentManager.Core;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -7,7 +8,8 @@ internal static class PaymentManagementEndpoints
 {
     internal static void MapPaymentManagement(this WebApplication app)
     {
-        var api = app.MapGroup("/api");
+        var api = app.MapGroup("/api").RequireAuthorization(ApiAuthentication.AdministratorPolicy)
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
         api.MapGet("/condos", async (IPaymentManagementStore store, CancellationToken token) =>
             TypedResults.Ok((await store.ListCondosAsync(token)).Select(CondoResponse.From)))
             .WithTags("Anagrafiche").WithSummary("Elenca i condomini");
@@ -46,10 +48,11 @@ internal static class PaymentManagementEndpoints
     }
 
     private static async Task<Results<Created<InvoiceResponse>, ValidationProblem, ProblemHttpResult>> RegisterAsync(
-        RegisterInvoiceRequest request, PaymentManagementService service, ILogger<Program> logger, CancellationToken token)
+        RegisterInvoiceRequest request, PaymentManagementService service, ClaimsPrincipal user, ILogger<Program> logger, CancellationToken token)
     {
+        var actorId = ApiAuthentication.GetSubject(user);
         var result = await service.RegisterAsync(
-            new RegisterInvoice(request.CondoId, request.SupplierId, request.InvoiceNumber, request.Amount, request.DueDate), token);
+            new RegisterInvoice(request.CondoId, request.SupplierId, request.InvoiceNumber, request.Amount, request.DueDate), actorId, token);
 
         if (result.IsDuplicate)
         {
@@ -61,23 +64,24 @@ internal static class PaymentManagementEndpoints
             return TypedResults.ValidationProblem(result.Errors.ToDictionary());
         }
 
-        logger.LogInformation("Invoice registered with ID {InvoiceId}", invoice.Id);
+        logger.LogInformation("Invoice {InvoiceId} registered by {ActorId}", invoice.Id, actorId);
         return TypedResults.Created($"/api/invoices/{invoice.Id}", InvoiceResponse.From(invoice));
     }
 
     private static async Task<Results<Ok<PaymentResponse>, ProblemHttpResult>> ApproveAsync(
-        Guid id, PaymentManagementService service, ILogger<Program> logger, CancellationToken token)
+        Guid id, PaymentManagementService service, ClaimsPrincipal user, ILogger<Program> logger, CancellationToken token)
     {
         var correlationId = Guid.NewGuid();
-        var payment = await service.ApproveAsync(id, correlationId, token);
+        var actorId = ApiAuthentication.GetSubject(user);
+        var payment = await service.ApproveAsync(id, correlationId, actorId, token);
         if (payment is null)
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Fattura non trovata.");
         }
 
         logger.LogInformation(
-            "Invoice approval resolved for invoice {InvoiceId}, payment {PaymentId}, request {CorrelationId}",
-            id, payment.Id, correlationId);
+            "Invoice approval resolved for invoice {InvoiceId}, payment {PaymentId}, request {CorrelationId}, actor {ActorId}",
+            id, payment.Id, correlationId, actorId);
         return TypedResults.Ok(PaymentResponse.From(payment));
     }
 
