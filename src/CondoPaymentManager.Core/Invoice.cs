@@ -2,6 +2,8 @@ namespace CondoPaymentManager.Core;
 
 public sealed class Invoice
 {
+    public const int NumberMaxLength = 64;
+
     public Guid Id { get; init; }
     public Guid CondoId { get; init; }
     public Guid SupplierId { get; init; }

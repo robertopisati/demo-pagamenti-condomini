@@ -1,0 +1,103 @@
+using CondoPaymentManager.Core;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace CondoPaymentManager.Api;
+
+internal static class PaymentManagementEndpoints
+{
+    internal static void MapPaymentManagement(this WebApplication app)
+    {
+        var api = app.MapGroup("/api");
+        api.MapGet("/condos", async (IPaymentManagementStore store, CancellationToken token) =>
+            TypedResults.Ok((await store.ListCondosAsync(token)).Select(CondoResponse.From)))
+            .WithTags("Anagrafiche").WithSummary("Elenca i condomini");
+        api.MapGet("/suppliers", async (IPaymentManagementStore store, CancellationToken token) =>
+            TypedResults.Ok((await store.ListSuppliersAsync(token)).Select(SupplierResponse.From)))
+            .WithTags("Anagrafiche").WithSummary("Elenca i fornitori");
+
+        var invoices = api.MapGroup("/invoices").WithTags("Fatture");
+        invoices.MapGet("", async (IPaymentManagementStore store, CancellationToken token) =>
+            TypedResults.Ok((await store.ListInvoicesAsync(token)).Select(InvoiceResponse.From)))
+            .WithSummary("Elenca le fatture");
+        invoices.MapGet("/{id:guid}", GetInvoiceAsync).WithSummary("Consulta una fattura")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        invoices.MapPost("", RegisterAsync).WithSummary("Registra una fattura")
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status409Conflict);
+        invoices.MapPost("/{id:guid}/approve", ApproveAsync).WithSummary("Approva una fattura")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        var payments = api.MapGroup("/payments").WithTags("Disposizioni");
+        payments.MapGet("", async (IPaymentManagementStore store, CancellationToken token) =>
+            TypedResults.Ok((await store.ListPaymentsAsync(token)).Select(PaymentResponse.From)))
+            .WithSummary("Elenca le disposizioni di pagamento");
+        payments.MapGet("/{id:guid}", GetPaymentAsync).WithSummary("Consulta una disposizione")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        payments.MapGet("/{id:guid}/events", GetPaymentEventsAsync).WithSummary("Consulta lo storico della disposizione")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static async Task<Results<Ok<InvoiceResponse>, ProblemHttpResult>> GetInvoiceAsync(
+        Guid id, IPaymentManagementStore store, CancellationToken token)
+    {
+        var invoice = await store.FindInvoiceAsync(id, token);
+        return invoice is null
+            ? TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Fattura non trovata.")
+            : TypedResults.Ok(InvoiceResponse.From(invoice));
+    }
+
+    private static async Task<Results<Created<InvoiceResponse>, ValidationProblem, ProblemHttpResult>> RegisterAsync(
+        RegisterInvoiceRequest request, PaymentManagementService service, ILogger<Program> logger, CancellationToken token)
+    {
+        var result = await service.RegisterAsync(
+            new RegisterInvoice(request.CondoId, request.SupplierId, request.InvoiceNumber, request.Amount, request.DueDate), token);
+
+        if (result.IsDuplicate)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Fattura già registrata.");
+        }
+
+        if (result.Invoice is not { } invoice)
+        {
+            return TypedResults.ValidationProblem(result.Errors.ToDictionary());
+        }
+
+        logger.LogInformation("Invoice registered with ID {InvoiceId}", invoice.Id);
+        return TypedResults.Created($"/api/invoices/{invoice.Id}", InvoiceResponse.From(invoice));
+    }
+
+    private static async Task<Results<Ok<PaymentResponse>, ProblemHttpResult>> ApproveAsync(
+        Guid id, PaymentManagementService service, ILogger<Program> logger, CancellationToken token)
+    {
+        var correlationId = Guid.NewGuid();
+        var payment = await service.ApproveAsync(id, correlationId, token);
+        if (payment is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Fattura non trovata.");
+        }
+
+        logger.LogInformation(
+            "Invoice approval resolved for invoice {InvoiceId}, payment {PaymentId}, request {CorrelationId}",
+            id, payment.Id, correlationId);
+        return TypedResults.Ok(PaymentResponse.From(payment));
+    }
+
+    private static async Task<Results<Ok<PaymentResponse>, ProblemHttpResult>> GetPaymentAsync(
+        Guid id, IPaymentManagementStore store, CancellationToken token)
+    {
+        var payment = await store.FindPaymentAsync(id, token);
+        return payment is null
+            ? TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Disposizione non trovata.")
+            : TypedResults.Ok(PaymentResponse.From(payment));
+    }
+
+    private static async Task<Results<Ok<IEnumerable<PaymentEventResponse>>, ProblemHttpResult>> GetPaymentEventsAsync(
+        Guid id, IPaymentManagementStore store, CancellationToken token)
+    {
+        if (await store.FindPaymentAsync(id, token) is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Disposizione non trovata.");
+        }
+
+        return TypedResults.Ok((await store.ListPaymentEventsAsync(id, token)).Select(PaymentEventResponse.From));
+    }
+}

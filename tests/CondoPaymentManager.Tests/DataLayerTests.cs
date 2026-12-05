@@ -223,39 +223,4 @@ public sealed class DataLayerTests
         context.Payments.Add(payment);
         return payment;
     }
-
-    private sealed class TestDatabase(DbContextOptions<PaymentDbContext> options) : IAsyncDisposable
-    {
-        internal PaymentDbContext Open() => new(options);
-
-        internal static async Task<TestDatabase> CreateAsync()
-        {
-            var connection = new SqlConnectionStringBuilder(
-                Environment.GetEnvironmentVariable(SqlServerFactAttribute.ConnectionVariable))
-            {
-                InitialCatalog = $"CondoPaymentManager_Test_{Guid.NewGuid():N}",
-            };
-            var database = new TestDatabase(
-                new DbContextOptionsBuilder<PaymentDbContext>().UseSqlServer(connection.ConnectionString).Options);
-
-            await using var context = database.Open();
-            try
-            {
-                await context.Database.MigrateAsync();
-            }
-            catch
-            {
-                await database.DisposeAsync();
-                throw;
-            }
-
-            return database;
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await using var context = Open();
-            await context.Database.EnsureDeletedAsync();
-        }
-    }
 }

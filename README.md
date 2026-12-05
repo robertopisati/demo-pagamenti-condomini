@@ -11,9 +11,11 @@
 
 Il progetto esplora il flusso che va dalla registrazione di una fattura all'esito di un pagamento. La dimostrazione prevista usa un portale web responsive e un processo avviabile da terminale. L'obiettivo è mostrare come distinguere approvazione, esecuzione ed esito del pagamento, prevenire movimenti duplicati e conservare uno storico consultabile.
 
-## Funzionalità previste
+## Funzionalità
 
-- Consultazione di condomini e fornitori, registrazione delle fatture e approvazione esplicita del pagamento.
+- Disponibili via API REST: consultazione di condomini e fornitori, registrazione e consultazione delle fatture, approvazione e consultazione dello stato e dello storico delle disposizioni.
+
+### Funzionalità previste
 - Elaborazione da terminale delle disposizioni autorizzate e giunte a scadenza, tramite un provider simulato persistente.
 - Riconciliazione degli esiti incerti e protezione dai duplicati in caso di richieste ripetute o concorrenti.
 - Consultazione dello storico e aggiornamenti delle notifiche nelle viste desktop e mobile.
@@ -26,7 +28,8 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 | Area | Tecnologie |
 |---|---|
-| Applicazione prevista | C#, .NET 10 LTS, ASP.NET Core Web API, Blazor WebAssembly, REST e SignalR |
+| API | C#, .NET 10 LTS, ASP.NET Core Web API, REST e OpenAPI |
+| Interfaccia e aggiornamenti previsti | Blazor WebAssembly e SignalR |
 | Persistenza | Entity Framework Core 10, SQL Server 2025 Standard Developer e Docker Compose |
 | Elaborazione prevista | Worker CLI .NET |
 | Test | xUnit |
@@ -34,7 +37,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 ## Stato del progetto
 
-Il repository contiene le specifiche funzionali e architetturali, il sito documentale e il livello dati con migrazione iniziale, dati sintetici e test. API, Worker CLI e interfaccia web sono previsti nelle milestone successive.
+Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati e l’API REST di Payment Management. Il Worker CLI, l’esecuzione simulata e l’interfaccia web sono previsti nelle milestone successive.
 
 ## Getting Started
 
@@ -62,11 +65,39 @@ $dbConnection['TrustServerCertificate'] = 'True'
 $env:ConnectionStrings__CondoPaymentManager = $dbConnection.ConnectionString
 $env:CONDO_SQLSERVER_TEST_CONNECTION = $dbConnection.ConnectionString
 
+@{ 'ConnectionStrings:CondoPaymentManager' = $dbConnection.ConnectionString } |
+    ConvertTo-Json -Compress |
+    dotnet user-secrets set --project src/CondoPaymentManager.Api
+
 dotnet ef database update --project src/CondoPaymentManager.Infrastructure
 dotnet test
 ```
 
-La migrazione popola un amministratore, due condomini, due fornitori e due fatture sintetiche senza disposizioni autorizzate. Una seconda applicazione della migrazione non duplica i dati. I test di integrazione creano e rimuovono database temporanei con nomi univoci e richiedono un account in grado di crearli ed eliminarli. Senza `CONDO_SQLSERVER_TEST_CONNECTION` vengono eseguiti i soli test unitari. `docker compose down` ferma il servizio e conserva il volume.
+La migrazione popola un amministratore, due condomini, due fornitori e due fatture sintetiche senza disposizioni autorizzate. Una seconda applicazione della migrazione non duplica i dati. I test SQL e HTTP con persistenza creano e rimuovono database temporanei con nomi univoci e richiedono un account in grado di crearli ed eliminarli. Senza `CONDO_SQLSERVER_TEST_CONNECTION` vengono eseguiti i test senza database, incluso il controllo OpenAPI. `docker compose down` ferma il servizio e conserva il volume.
+
+### API REST locale
+
+Con il database avviato e migrato, esegui `dotnet run --project src/CondoPaymentManager.Api` o avvia il profilo `CondoPaymentManager.Api` dall’IDE. Il profilo Development legge la stringa salvata nei segreti utente dal comando precedente, anche da un nuovo terminale. Salvala di nuovo se cambi porta o password. La variabile `ConnectionStrings__CondoPaymentManager` consente di sovrascriverla per una singola sessione. L’API usa l’identità dimostrativa locale e ascolta su `http://127.0.0.1:5080`. La specifica OpenAPI è disponibile su `/openapi/v1.json`.
+
+In Development, apri [Swagger UI](http://127.0.0.1:5080/swagger) e usa **Try it out** per provare gli endpoint. Puoi anche registrare e approvare una fattura sintetica da un secondo terminale PowerShell.
+
+```powershell
+$api = 'http://127.0.0.1:5080'
+$condos = Invoke-RestMethod "$api/api/condos"
+$suppliers = Invoke-RestMethod "$api/api/suppliers"
+$request = @{
+    condoId = $condos[0].id
+    supplierId = $suppliers[0].id
+    invoiceNumber = "DEMO-$([guid]::NewGuid().ToString('N'))"
+    amount = 450.25
+    dueDate = (Get-Date -Format 'yyyy-MM-dd')
+} | ConvertTo-Json
+$invoice = Invoke-RestMethod -Method Post "$api/api/invoices" -ContentType 'application/json' -Body $request
+$payment = Invoke-RestMethod -Method Post "$api/api/invoices/$($invoice.id)/approve"
+Invoke-RestMethod "$api/api/payments/$($payment.id)/events"
+```
+
+La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details.
 
 Per leggere la documentazione su GitHub, parti dalla [panoramica](docs/index.md). Per consultare il sito in locale, apri PowerShell nella cartella del repository.
 

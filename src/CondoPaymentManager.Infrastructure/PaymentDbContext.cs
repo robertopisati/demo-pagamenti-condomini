@@ -52,7 +52,7 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
             });
             entity.HasOne<Condo>().WithMany().HasForeignKey(x => x.CondoId).OnDelete(DeleteBehavior.NoAction);
             entity.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.NoAction);
-            entity.Property(x => x.InvoiceNumber).HasMaxLength(64);
+            entity.Property(x => x.InvoiceNumber).HasMaxLength(Invoice.NumberMaxLength);
             entity.HasIndex(x => new { x.CondoId, x.SupplierId, x.InvoiceNumber }).IsUnique();
             entity.HasIndex(x => x.DueDate);
         });
