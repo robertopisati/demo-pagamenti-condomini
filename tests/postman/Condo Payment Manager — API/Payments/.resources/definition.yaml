@@ -1,0 +1,3 @@
+$kind: collection
+description: Approva la fattura appena registrata in Invoices e verifica disposizione, ripetizione del comando e storico.
+order: 6000

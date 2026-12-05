@@ -1,0 +1,44 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "userName": {{demoUserNameJson}},
+      "password": {{demoPasswordJson}}
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.environment.unset("accessToken");
+      const userName = pm.environment.get("demoUserName");
+      const password = pm.environment.get("demoPassword");
+      if (!userName || !password) {
+          pm.test("Valorizzare demoUserName e demoPassword nell'ambiente Local", () => {
+              pm.expect(Boolean(userName && password)).to.equal(true);
+          });
+          pm.execution.skipRequest();
+      } else {
+          pm.variables.set("demoUserNameJson", JSON.stringify(userName));
+          pm.variables.set("demoPasswordJson", JSON.stringify(password));
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("JWT, tipo Bearer e durata di 900 secondi", () => {
+          const data = pm.response.json();
+          pm.expect(data.accessToken).to.match(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+          pm.expect(data.tokenType).to.equal("Bearer");
+          pm.expect(data.expiresIn).to.equal(900);
+          pm.expect(pm.response.headers.get("Cache-Control")).to.include("no-store");
+          pm.environment.set("accessToken", data.accessToken);
+      });
+    language: text/javascript
+order: 1000

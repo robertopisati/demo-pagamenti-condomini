@@ -8,5 +8,6 @@ public sealed class PaymentEvent
     public PaymentStatus NewStatus { get; init; }
     public required string EventType { get; init; }
     public Guid CorrelationId { get; init; }
+    public Guid? ActorUserId { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
 }

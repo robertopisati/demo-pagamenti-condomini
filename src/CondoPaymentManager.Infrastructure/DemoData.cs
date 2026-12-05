@@ -7,7 +7,7 @@ internal static class DemoData
 {
     internal static void Configure(ModelBuilder modelBuilder)
     {
-        var userId = Guid.Parse("10000000-0000-0000-0000-000000000001");
+        var userId = DemoUser.AdministratorId;
         var verdi = Guid.Parse("20000000-0000-0000-0000-000000000001");
         var manzoni = Guid.Parse("20000000-0000-0000-0000-000000000002");
         var cleaning = Guid.Parse("30000000-0000-0000-0000-000000000001");

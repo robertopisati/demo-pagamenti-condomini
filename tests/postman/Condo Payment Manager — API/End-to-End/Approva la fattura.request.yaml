@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices/{{invoiceId}}/approve"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Disposizione autorizzata per l’intero importo", () => {
+          const row = pm.response.json();
+          pm.expect(row.id).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+          pm.expect(row.invoiceId).to.equal(pm.environment.get("invoiceId"));
+          pm.expect(row.amount).to.equal(42.12);
+          pm.expect(row.currency).to.equal("EUR");
+          pm.expect(row.status).to.equal("Authorized");
+          pm.expect(Date.parse(row.scheduledAt)).to.equal(Date.parse("2030-07-14T22:00:00Z"));
+          pm.expect(row.providerReference).to.equal(null);
+          pm.expect(row.updatedAt).to.match(/(?:Z|\+00:00)$/);
+          pm.environment.set("paymentId", row.id);
+      });
+    language: text/javascript
+order: 7000

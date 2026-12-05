@@ -36,15 +36,15 @@ public sealed class DataLayerTests
     }
 
     [SqlServerFact]
-    public async Task InitialMigrationCreatesSchemaAndDeterministicSeed()
+    public async Task MigrationsCreateSchemaAndDeterministicSeed()
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.Open();
         var original = await context.Invoices.OrderBy(x => x.Id).Select(x => x.Id).ToArrayAsync();
 
         await context.Database.MigrateAsync();
-        Assert.Single(await context.Database.GetAppliedMigrationsAsync());
-        Assert.Single(await context.Users.ToListAsync());
+        Assert.Equal(context.Database.GetMigrations(), await context.Database.GetAppliedMigrationsAsync());
+        Assert.Single(await context.DemoUsers.ToListAsync());
         Assert.Equal(2, await context.Condos.CountAsync());
         Assert.Equal(2, await context.Suppliers.CountAsync());
         Assert.Equal(2, original.Length);
@@ -118,7 +118,7 @@ public sealed class DataLayerTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.Open();
         var invoice = await context.Invoices.FirstAsync();
-        var user = await context.Users.SingleAsync();
+        var user = await context.DemoUsers.SingleAsync();
         var payment = AddPayment(context, invoice.Id);
         var paymentEvent = new PaymentEvent
         {

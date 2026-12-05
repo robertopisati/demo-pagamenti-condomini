@@ -1,0 +1,21 @@
+$kind: collection
+description: Suite locale per M3bis. Selezionare l’ambiente Local e usare HTTPS. Vedere tests/postman/README.md per prerequisiti, ordine manuale e verifiche separate.
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      const baseUrl = pm.environment.get("baseUrl") || "";
+      if (!/^https:\/\/localhost(?::[0-9]+)?$/i.test(baseUrl)) {
+          pm.test("Selezionare Local con baseUrl HTTPS su localhost", () => {
+              pm.expect(/^https:\/\/localhost(?::[0-9]+)?$/i.test(baseUrl)).to.equal(true);
+          });
+          pm.execution.skipRequest();
+      } else {
+          pm.variables.set("baseUrl", baseUrl);
+      }
+    language: text/javascript
+auth:
+  - id: 038c8695-2ae0-4ad4-9640-2d074a5e9414
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{accessToken}}"

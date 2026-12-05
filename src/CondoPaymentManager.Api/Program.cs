@@ -15,7 +15,13 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = context =>
         context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
-builder.Services.AddOpenApi();
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+builder.Services.AddApiAuthentication();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerOpenApi>();
+    options.AddOperationTransformer<BearerOpenApi>();
+});
 
 var app = builder.Build();
 if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("CondoPaymentManager")))
@@ -36,9 +42,19 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     },
 });
 app.UseStatusCodePages();
-app.MapOpenApi();
+app.Use(async (context, next) =>
+{
+    if (!context.Request.IsHttps)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+
+    await next(context);
+});
 if (app.Environment.IsDevelopment())
 {
+    app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/openapi/v1.json", "Condo Payment Manager v1");
@@ -46,7 +62,14 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapAuthentication();
 app.MapPaymentManagement();
+await app.ProvisionDemoAdministratorAsync();
 app.Run();
 
 public partial class Program;

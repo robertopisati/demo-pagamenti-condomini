@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/api/suppliers"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("Anagrafica valorizzata e identificativi validi", () => {
+          const rows = pm.response.json();
+          pm.expect(rows).to.be.an("array").and.not.empty;
+          rows.forEach(row => {
+              pm.expect(row.id).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
+              pm.expect(row.name).to.be.a("string").and.not.empty;
+              pm.expect(row.externalCode).to.be.a("string").and.not.empty;
+          });
+          pm.environment.set("supplierId", rows[0].id);
+      });
+    language: text/javascript
+order: 1000

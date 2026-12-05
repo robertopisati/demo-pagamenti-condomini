@@ -13,7 +13,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 ## Funzionalità
 
-- Disponibili via API REST: consultazione di condomini e fornitori, registrazione e consultazione delle fatture, approvazione e consultazione dello stato e dello storico delle disposizioni.
+- Disponibili via API REST con account demo e autenticazione JWT: consultazione di condomini e fornitori, registrazione e consultazione delle fatture, approvazione e consultazione dello stato e dello storico delle disposizioni.
 
 ### Funzionalità previste
 - Elaborazione da terminale delle disposizioni autorizzate e giunte a scadenza, tramite un provider simulato persistente.
@@ -28,7 +28,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 | Area | Tecnologie |
 |---|---|
-| API | C#, .NET 10 LTS, ASP.NET Core Web API, REST e OpenAPI |
+| API | C#, .NET 10 LTS, ASP.NET Core Web API, Identity, JWT Bearer, REST e OpenAPI |
 | Interfaccia e aggiornamenti previsti | Blazor WebAssembly e SignalR |
 | Persistenza | Entity Framework Core 10, SQL Server 2025 Standard Developer e Docker Compose |
 | Elaborazione prevista | Worker CLI .NET |
@@ -73,18 +73,43 @@ dotnet ef database update --project src/CondoPaymentManager.Infrastructure
 dotnet test
 ```
 
-La migrazione popola un amministratore, due condomini, due fornitori e due fatture sintetiche senza disposizioni autorizzate. Una seconda applicazione della migrazione non duplica i dati. I test SQL e HTTP con persistenza creano e rimuovono database temporanei con nomi univoci e richiedono un account in grado di crearli ed eliminarli. Senza `CONDO_SQLSERVER_TEST_CONNECTION` vengono eseguiti i test senza database, incluso il controllo OpenAPI. `docker compose down` ferma il servizio e conserva il volume.
+La migrazione iniziale inserisce il profilo applicativo dell’amministratore, due condomini, due fornitori e due fatture sintetiche senza disposizioni autorizzate. La migrazione di autenticazione aggiunge le tabelle Identity e i riferimenti di audit. Una seconda applicazione della migrazione non duplica i dati. I test SQL e HTTP con persistenza creano e rimuovono database temporanei con nomi univoci e richiedono un account in grado di crearli ed eliminarli. Senza `CONDO_SQLSERVER_TEST_CONNECTION` vengono eseguiti i test senza database, incluso il controllo OpenAPI. `docker compose down` ferma il servizio e conserva il volume.
 
 ### API REST locale
 
-Con il database avviato e migrato, esegui `dotnet run --project src/CondoPaymentManager.Api` o avvia il profilo `CondoPaymentManager.Api` dall’IDE. Il profilo Development legge la stringa salvata nei segreti utente dal comando precedente, anche da un nuovo terminale. Salvala di nuovo se cambi porta o password. La variabile `ConnectionStrings__CondoPaymentManager` consente di sovrascriverla per una singola sessione. L’API usa l’identità dimostrativa locale e ascolta su `http://127.0.0.1:5080`. La specifica OpenAPI è disponibile su `/openapi/v1.json`.
-
-In Development, apri [Swagger UI](http://127.0.0.1:5080/swagger) e usa **Try it out** per provare gli endpoint. Puoi anche registrare e approvare una fattura sintetica da un secondo terminale PowerShell.
+Con il database avviato e migrato, configura il certificato HTTPS di sviluppo e genera una chiave di firma per questa installazione. Scegli una password sintetica di almeno 12 caratteri con maiuscola, minuscola, cifra e simbolo.
 
 ```powershell
-$api = 'http://127.0.0.1:5080'
-$condos = Invoke-RestMethod "$api/api/condos"
-$suppliers = Invoke-RestMethod "$api/api/suppliers"
+dotnet dev-certs https --trust
+$demoPassword = Read-Host 'Password iniziale di demo-admin' -AsSecureString
+$jwtKey = New-Object byte[] 32
+$random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $random.GetBytes($jwtKey) } finally { $random.Dispose() }
+@{
+    'Authentication:SigningKey' = [Convert]::ToBase64String($jwtKey)
+    'Authentication:DemoPassword' = [System.Net.NetworkCredential]::new('', $demoPassword).Password
+} | ConvertTo-Json -Compress | dotnet user-secrets set --project src/CondoPaymentManager.Api
+Remove-Variable demoPassword, jwtKey
+dotnet run --project src/CondoPaymentManager.Api
+```
+
+Il profilo Development legge i segreti utente. Per configurazione esterna puoi usare `ConnectionStrings__CondoPaymentManager`, `Authentication__SigningKey` e `Authentication__DemoPassword`. Il primo avvio con la password iniziale crea `demo-admin` tramite Identity. Gli avvii successivi conservano l'hash esistente. Dopo il primo provisioning puoi rimuovere la password iniziale con `dotnet user-secrets remove Authentication:DemoPassword --project src/CondoPaymentManager.Api`. User Secrets conserva la configurazione sul profilo locale in chiaro ed è destinato allo sviluppo.
+
+L’API ascolta su `https://localhost:5443` su loopback. In Development, apri [Swagger UI](https://localhost:5443/swagger), esegui `POST /api/auth/login` con `userName` e `password`, quindi incolla il solo valore di `accessToken` in **Authorize**. Il token dura 15 minuti. Ripeti il login alla scadenza. La specifica OpenAPI è disponibile su `/openapi/v1.json` in Development.
+
+Per provare lo stesso flusso da un secondo terminale PowerShell:
+
+```powershell
+$api = 'https://localhost:5443'
+$demoPassword = Read-Host 'Password di demo-admin' -AsSecureString
+$login = Invoke-RestMethod -Method Post "$api/api/auth/login" -ContentType 'application/json' -Body (@{
+    userName = 'demo-admin'
+    password = [System.Net.NetworkCredential]::new('', $demoPassword).Password
+} | ConvertTo-Json -Compress)
+Remove-Variable demoPassword
+$authHeaders = @{ Authorization = "Bearer $($login.accessToken)" }
+$condos = Invoke-RestMethod "$api/api/condos" -Headers $authHeaders
+$suppliers = Invoke-RestMethod "$api/api/suppliers" -Headers $authHeaders
 $request = @{
     condoId = $condos[0].id
     supplierId = $suppliers[0].id
@@ -92,12 +117,15 @@ $request = @{
     amount = 450.25
     dueDate = (Get-Date -Format 'yyyy-MM-dd')
 } | ConvertTo-Json
-$invoice = Invoke-RestMethod -Method Post "$api/api/invoices" -ContentType 'application/json' -Body $request
-$payment = Invoke-RestMethod -Method Post "$api/api/invoices/$($invoice.id)/approve"
-Invoke-RestMethod "$api/api/payments/$($payment.id)/events"
+$invoice = Invoke-RestMethod -Method Post "$api/api/invoices" -ContentType 'application/json' -Body $request -Headers $authHeaders
+$payment = Invoke-RestMethod -Method Post "$api/api/invoices/$($invoice.id)/approve" -Headers $authHeaders
+Invoke-RestMethod "$api/api/payments/$($payment.id)/events" -Headers $authHeaders
+Remove-Variable authHeaders, login
 ```
 
-La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details.
+La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details. Un token assente o non valido restituisce `401`, mentre un’identità autenticata senza il permesso richiesto riceve `403`. Il login è limitato a dieci richieste al minuto per IP, oltre le quali restituisce `429`. Dopo cinque password errate l’account resta bloccato per cinque minuti.
+
+Per verificare le nove operazioni REST con Postman v12, apri la suite YAML v3 e seleziona l’ambiente `Local`. Le istruzioni per la configurazione e il Runner sono nella [guida Postman](tests/postman/README.md).
 
 Per leggere la documentazione su GitHub, parti dalla [panoramica](docs/index.md). Per consultare il sito in locale, apri PowerShell nella cartella del repository.
 

@@ -15,10 +15,10 @@ public sealed record SupplierResponse(Guid Id, string Name, string ExternalCode)
 }
 
 public sealed record InvoiceResponse(
-    Guid Id, Guid CondoId, Guid SupplierId, string InvoiceNumber, decimal Amount, DateOnly DueDate, DateTimeOffset CreatedAt)
+    Guid Id, Guid CondoId, Guid SupplierId, string InvoiceNumber, decimal Amount, DateOnly DueDate, DateTimeOffset CreatedAt, Guid? RegisteredByUserId)
 {
     internal static InvoiceResponse From(Invoice invoice) =>
-        new(invoice.Id, invoice.CondoId, invoice.SupplierId, invoice.InvoiceNumber, invoice.Amount, invoice.DueDate, invoice.CreatedAt);
+        new(invoice.Id, invoice.CondoId, invoice.SupplierId, invoice.InvoiceNumber, invoice.Amount, invoice.DueDate, invoice.CreatedAt, invoice.RegisteredByUserId);
 }
 
 public sealed record PaymentResponse(
@@ -31,8 +31,8 @@ public sealed record PaymentResponse(
 }
 
 public sealed record PaymentEventResponse(
-    Guid Id, PaymentStatus? PreviousStatus, PaymentStatus NewStatus, string EventType, Guid CorrelationId, DateTimeOffset CreatedAt)
+    Guid Id, PaymentStatus? PreviousStatus, PaymentStatus NewStatus, string EventType, Guid CorrelationId, DateTimeOffset CreatedAt, Guid? ActorUserId)
 {
     internal static PaymentEventResponse From(PaymentEvent item) =>
-        new(item.Id, item.PreviousStatus, item.NewStatus, item.EventType, item.CorrelationId, item.CreatedAt);
+        new(item.Id, item.PreviousStatus, item.NewStatus, item.EventType, item.CorrelationId, item.CreatedAt, item.ActorUserId);
 }

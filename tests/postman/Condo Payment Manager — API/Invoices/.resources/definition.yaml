@@ -1,0 +1,3 @@
+$kind: collection
+description: Usare il token e gli identificativi raccolti dalle cartelle precedenti. La registrazione genera un numero nuovo.
+order: 5000

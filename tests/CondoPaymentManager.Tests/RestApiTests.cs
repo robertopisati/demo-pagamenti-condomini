@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -21,15 +23,20 @@ public sealed class RestApiTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var app = OpenApi(database);
-        using var client = app.CreateClient();
+        using var client = await SignInAsync(app);
         var request = await ReadSeedRequestAsync(client);
 
-        using var response = await client.PostAsJsonAsync("/api/invoices", request);
+        using var response = await client.PostAsJsonAsync("/api/invoices", new
+        {
+            request.CondoId, request.SupplierId, request.InvoiceNumber, request.Amount, request.DueDate,
+            RegisteredByUserId = Guid.NewGuid(),
+        });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var invoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
         Assert.NotNull(invoice);
         Assert.Equal("API-001", invoice.InvoiceNumber);
         Assert.Equal(request.Amount, invoice.Amount);
+        Assert.Equal(DemoUser.AdministratorId, invoice.RegisteredByUserId);
         Assert.Equal(request.DueDate, invoice.DueDate);
         Assert.Equal(TimeSpan.Zero, invoice.CreatedAt.Offset);
         Assert.Equal($"/api/invoices/{invoice.Id}", response.Headers.Location?.OriginalString);
@@ -47,7 +54,7 @@ public sealed class RestApiTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var app = OpenApi(database);
-        using var client = app.CreateClient();
+        using var client = await SignInAsync(app);
         var request = await ReadSeedRequestAsync(client);
 
         using var invalidAmount = await client.PostAsJsonAsync("/api/invoices", request with { Amount = 0.001m });
@@ -85,10 +92,10 @@ public sealed class RestApiTests
     {
         await using var database = await TestDatabase.CreateAsync();
         var saveGate = new ConcurrentApprovalGate();
-        await using var firstApp = OpenApi(database.ConnectionString, saveGate);
-        await using var secondApp = OpenApi(database.ConnectionString, saveGate);
-        using var firstClient = firstApp.CreateClient();
-        using var secondClient = secondApp.CreateClient();
+        await using var firstApp = OpenApi(database.ConnectionString, saveGate, provision: true);
+        await using var secondApp = OpenApi(database.ConnectionString, saveGate, provision: true);
+        using var firstClient = await SignInAsync(firstApp);
+        using var secondClient = await SignInAsync(secondApp);
         var request = await ReadSeedRequestAsync(firstClient);
         using var registration = await firstClient.PostAsJsonAsync("/api/invoices", request);
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
@@ -112,6 +119,7 @@ public sealed class RestApiTests
         var approvalEvent = Assert.Single(events!);
         Assert.Null(approvalEvent.PreviousStatus);
         Assert.Equal(PaymentStatus.Authorized, approvalEvent.NewStatus);
+        Assert.Equal(DemoUser.AdministratorId, approvalEvent.ActorUserId);
         Assert.NotEqual(Guid.Empty, approvalEvent.CorrelationId);
 
         await using var context = database.Open();
@@ -146,7 +154,7 @@ public sealed class RestApiTests
             """);
 
         await using var app = OpenApi(database);
-        using var client = app.CreateClient();
+        using var client = await SignInAsync(app);
         using var response = await client.PostAsync($"/api/invoices/{invoice.Id}/approve", null);
         await AssertProblemAsync(response, HttpStatusCode.InternalServerError);
         Assert.DoesNotContain("Integration test job write failure", await response.Content.ReadAsStringAsync());
@@ -159,10 +167,15 @@ public sealed class RestApiTests
     public async Task OpenApiPublishesPaymentManagementRoutes()
     {
         using var app = OpenApi("Server=localhost;Database=OpenApiOnly;Integrated Security=True");
-        using var client = app.CreateClient();
+        using var client = CreateHttpsClient(app);
+        Assert.Contains("Swagger UI", await client.GetStringAsync("/swagger/index.html"));
+        Assert.Contains("/openapi/v1.json", await client.GetStringAsync("/swagger/index.js"));
         using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes")
+            .GetProperty("Bearer").GetProperty("scheme").GetString());
         var paths = document.RootElement.GetProperty("paths");
-        Assert.True(paths.GetProperty("/api/condos").TryGetProperty("get", out _));
+        Assert.True(paths.GetProperty("/api/condos").GetProperty("get").GetProperty("security")[0].TryGetProperty("Bearer", out _));
+        Assert.False(paths.GetProperty("/api/auth/login").GetProperty("post").TryGetProperty("security", out _));
         Assert.True(paths.GetProperty("/api/suppliers").TryGetProperty("get", out _));
         Assert.True(paths.GetProperty("/api/invoices").TryGetProperty("post", out _));
         Assert.True(paths.GetProperty("/api/invoices/{id}/approve").TryGetProperty("post", out _));
@@ -174,14 +187,37 @@ public sealed class RestApiTests
         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
     };
 
-    private static WebApplicationFactory<Program> OpenApi(TestDatabase database) => OpenApi(database.ConnectionString);
+    internal static readonly byte[] TestSigningKey = RandomNumberGenerator.GetBytes(64);
+    internal static readonly string TestPassword = $"Aa1!{Convert.ToHexString(RandomNumberGenerator.GetBytes(24))}";
 
-    private static WebApplicationFactory<Program> OpenApi(string connectionString, IInterceptor? interceptor = null) =>
+    private static WebApplicationFactory<Program> OpenApi(TestDatabase database) => OpenApi(database.ConnectionString, provision: true);
+
+    internal static HttpClient CreateHttpsClient(WebApplicationFactory<Program> factory) =>
+        factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+    private static async Task<HttpClient> SignInAsync(WebApplicationFactory<Program> factory)
+    {
+        var client = CreateHttpsClient(factory);
+        using var response = await client.PostAsJsonAsync("/api/auth/login", new { UserName = "demo-admin", Password = TestPassword });
+        response.EnsureSuccessStatusCode();
+        using var token = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            token.RootElement.GetProperty("accessToken").GetString());
+        return client;
+    }
+
+    internal static WebApplicationFactory<Program> OpenApi(string connectionString, IInterceptor? interceptor = null, bool provision = false) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Production");
+            builder.UseEnvironment("Development");
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["ConnectionStrings:CondoPaymentManager"] = connectionString }));
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:CondoPaymentManager"] = connectionString,
+                    ["Authentication:SigningKey"] = Convert.ToBase64String(TestSigningKey),
+                    ["Authentication:DemoPassword"] = provision ? TestPassword : null,
+                    ["Logging:EventLog:LogLevel:Default"] = "None",
+                }));
             if (interceptor is not null)
             {
                 builder.ConfigureServices(services =>

@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "condoId": "{{condoId}}",
+      "supplierId": "{{supplierId}}",
+      "invoiceNumber": "   ",
+      "amount": 42.12,
+      "dueDate": "2030-07-15"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 400", () => pm.response.to.have.status(400));
+      pm.test("Problem Details: invoiceNumber", () => {
+          pm.expect(pm.response.headers.get("Content-Type")).to.match(/^application\/problem\+json\b/i);
+          const problem = pm.response.json();
+          pm.expect(problem.status).to.equal(400);
+          pm.expect(problem.title).to.be.a("string").and.not.empty;
+          pm.expect(problem.traceId).to.be.a("string").and.not.empty;
+          pm.expect(problem.errors.invoiceNumber).to.be.an("array").and.not.empty;
+      });
+    language: text/javascript
+order: 7000

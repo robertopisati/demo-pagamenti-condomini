@@ -42,7 +42,7 @@ Un rifiuto definitivo è distinto da un'interruzione di comunicazione. Nel secon
 
 ## Esempio end-to-end
 
-Una fattura di 450 euro per le pulizie del Condominio Verdi scade oggi. Un amministratore la registra dal desktop. Lo stesso amministratore usa l'identità dimostrativa anche nella vista mobile, dove consulta e approva la fattura. Il processo automatico la prende in carico, il servizio simulato registra l'esito positivo e il portale mostra il pagamento eseguito. Su entrambe le viste compare la notifica; il riferimento del pagamento e la cronologia rimangono consultabili.
+Una fattura di 450 euro per le pulizie del Condominio Verdi scade oggi. Un amministratore la registra dal desktop. Lo stesso amministratore accede con l’account dimostrativo anche nella vista mobile, dove consulta e approva la fattura. Il processo automatico la prende in carico, il servizio simulato registra l'esito positivo e il portale mostra il pagamento eseguito. Su entrambe le viste compare la notifica; il riferimento del pagamento e la cronologia rimangono consultabili.
 
 Se si ripete l'elaborazione, non deve comparire un secondo movimento. Se invece la risposta del servizio viene persa dopo l'accettazione, l'amministratore vede l'esito incerto fino alla verifica. Questi scenari mostrano il valore della soluzione: separare responsabilità, ridurre attività ripetitive e rendere affidabile e visibile il percorso della disposizione.
 

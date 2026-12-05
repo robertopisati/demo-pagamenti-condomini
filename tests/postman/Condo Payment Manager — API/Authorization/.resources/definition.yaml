@@ -1,0 +1,3 @@
+$kind: collection
+description: Il solo account demo è amministratore. Il caso 403 è coperto dalla suite xUnit. Il caso scaduto è manuale e si salta se il valore locale è vuoto.
+order: 2000

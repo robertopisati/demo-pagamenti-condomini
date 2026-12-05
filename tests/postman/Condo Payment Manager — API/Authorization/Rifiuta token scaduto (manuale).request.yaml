@@ -1,0 +1,32 @@
+$kind: http-request
+description: Impostare il valore locale expiredAccessToken con un token autentico lasciato scadere. Eseguire singolarmente.
+url: "{{baseUrl}}/api/condos"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+auth:
+  type: bearer
+  credentials:
+    token: "{{expiredAccessToken}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get("expiredAccessToken")) {
+          pm.execution.skipRequest();
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 401", () => pm.response.to.have.status(401));
+      pm.test("Problem Details", () => {
+          pm.expect(pm.response.headers.get("Content-Type")).to.match(/^application\/problem\+json\b/i);
+          const problem = pm.response.json();
+          pm.expect(problem.status).to.equal(401);
+          pm.expect(problem.title).to.be.a("string").and.not.empty;
+          pm.expect(problem.traceId).to.be.a("string").and.not.empty;
+      });
+      pm.test("Challenge Bearer", () => {
+          pm.expect(pm.response.headers.get("WWW-Authenticate")).to.match(/^Bearer\b/i);
+      });
+    language: text/javascript
+order: 4000

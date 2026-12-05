@@ -1,0 +1,3 @@
+$kind: collection
+description: Anagrafica in sola lettura. La richiesta salva il primo supplierId.
+order: 4000

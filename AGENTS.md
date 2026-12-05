@@ -263,6 +263,7 @@ Lavorare su una sola milestone o attività esplicitamente autorizzata alla volta
 - Non sovrascrivere modifiche dell'utente non pertinenti all'attività.
 - Non eseguire operazioni distruttive o irreversibili senza autorizzazione.
 - Mantenere coerenti codice, configurazioni, migrazioni e documentazione.
+- Quando si introduce o modifica una REST API, aggiornare nella stessa modifica la collection YAML v3 in `tests/postman/`, le asserzioni e le istruzioni interessate. Conservare segreti e token solo nella configurazione locale.
 - Segnalare eventuali impedimenti tecnici e proporre alternative motivate.
 
 ### Al termine dell'implementazione
@@ -272,7 +273,7 @@ Lavorare su una sola milestone o attività esplicitamente autorizzata alla volta
 - Revisionare le modifiche apportate.
 - Aggiornare la documentazione interessata.
 - Aggiornare `HANDOFF.md` per le attività che prevedono modifiche.
-- Dopo la verifica dei criteri e l’approvazione esplicita della chiusura, segnare la milestone come completata in `ROADMAP.md` e registrare gli esiti in `HANDOFF.md`. Includere entrambi gli aggiornamenti nel commit finale del branch di lavorazione, così che implementazione e chiusura confluiscano in `main` tramite la stessa Pull Request.
+- Dopo la verifica dei criteri e l’approvazione esplicita della chiusura, segnare la milestone come completata in `ROADMAP.md` e registrare gli esiti in `HANDOFF.md`. Includere entrambi gli aggiornamenti nel commit finale del branch che chiude la milestone, così che le ultime modifiche e la chiusura confluiscano in `main` tramite la stessa Pull Request.
 - Segnalare eventuali limitazioni, rischi o attività residue.
 - Attendere la revisione e l'approvazione umana.
 
@@ -282,7 +283,7 @@ Da M2 adottare GitHub Flow semplificato.
 
 - Mantenere `main` stabile e svolgere lo sviluppo sui branch di lavoro.
 - Creare il branch di lavoro da `main` aggiornato da `origin/main`, con un nome descrittivo preceduto da `feature/`, `fix/`, `docs/` o `chore/`.
-- Usare di norma un branch dedicato per ogni milestone.
+- Una milestone può essere suddivisa in più feature branch e Pull Request. Privilegiare modifiche circoscritte, coerenti e facilmente revisionabili.
 - Eseguire sviluppo, verifiche e commit sul branch di lavoro.
 - Integrare in `main` tramite Pull Request dopo il superamento delle verifiche e con autorizzazione esplicita al merge.
 - Dopo il merge, verificare che la Pull Request sia integrata e che il branch non contenga lavoro da conservare prima di eliminarlo.

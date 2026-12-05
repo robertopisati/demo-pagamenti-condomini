@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/payments/{{missingId}}/events"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 404", () => pm.response.to.have.status(404));
+      pm.test("Problem Details", () => {
+          pm.expect(pm.response.headers.get("Content-Type")).to.match(/^application\/problem\+json\b/i);
+          const problem = pm.response.json();
+          pm.expect(problem.status).to.equal(404);
+          pm.expect(problem.title).to.be.a("string").and.not.empty;
+          pm.expect(problem.traceId).to.be.a("string").and.not.empty;
+      });
+    language: text/javascript
+order: 8000

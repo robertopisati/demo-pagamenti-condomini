@@ -438,6 +438,10 @@ appsettings.Local.*.json
 *.pem
 *.key
 
+# Postman local workspace state
+/tests/postman/.postman/resources.yaml
+/tests/postman/postman/globals/workspace.globals.yaml
+
 # Documentation / Python local artifacts
 .venv/
 site/
