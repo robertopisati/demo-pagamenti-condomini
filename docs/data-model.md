@@ -1,6 +1,6 @@
-# Modello dati concettuale
+# Modello dati
 
-Il modello separa anagrafiche, fatture, disposizioni, storico e attività da elaborare. Le cardinalità descrivono il perimetro dimostrativo, non tutte le relazioni possibili di un prodotto reale.
+Il modello separa anagrafiche, fatture, disposizioni, storico e attività da elaborare. La migrazione iniziale EF Core crea le otto tabelle sottostanti e inserisce anagrafiche e fatture sintetiche con identificativi fissi.
 
 ```mermaid
 erDiagram
@@ -27,7 +27,7 @@ erDiagram
 | Jobs | payment_id FK, kind, status, available_at, lease_until, claim_token, attempts |
 | MockTransactions | payment_id FK unique, idempotency_key unique, amount, outcome, provider_reference unique, created_at |
 
-Vincoli: importi positivi `decimal(18,2)`, valuta EUR, timestamp `datetimeoffset` (UTC), fattura univoca per condominio/fornitore/numero (semplificazione), notifiche univoche per utente/evento, job univoco per pagamento/tipo. Indici su scadenza e stato job. `due_date` è una data civile; `scheduled_at` è un istante UTC calcolato con regola esplicita di demo (inizio giornata Europe/Rome). Niente cancellazioni a cascata di record finanziari.
+Vincoli: importi positivi `decimal(18,2)`, valuta EUR, timestamp `datetimeoffset` (UTC), fattura univoca per condominio/fornitore/numero (semplificazione), notifiche univoche per utente/evento, job univoco per pagamento/tipo. Gli indici coprono la scadenza delle fatture e le coppie stato/disponibilità e stato/scadenza della lease dei job. `due_date` è una data civile. Per la pianificazione, la regola di demo convertirà l'inizio della giornata Europe/Rome nell'istante UTC `scheduled_at`. Le chiavi esterne bloccano le cancellazioni che lascerebbero record dipendenti.
 
 Il pagamento di una notifica si ricava dall'evento a cui punta `PaymentEventId` e dal pagamento associato in `PaymentEvents`. Prima della persistenza si rifiutano importi non validi, fuori dall'intervallo positivo di `decimal(18,2)` o con più di due cifre decimali, senza arrotondamenti impliciti.
 
