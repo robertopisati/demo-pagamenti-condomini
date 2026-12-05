@@ -1,5 +1,5 @@
 $kind: collection
-description: Suite locale per M3bis. Selezionare l’ambiente Local e usare HTTPS. Vedere tests/postman/README.md per prerequisiti, ordine manuale e verifiche separate.
+description: Suite locale di Payment Management e verifica manuale del Payment Engine. Selezionare Local e usare HTTPS. Vedere tests/postman/README.md.
 scripts:
   - type: http:beforeRequest
     code: |-

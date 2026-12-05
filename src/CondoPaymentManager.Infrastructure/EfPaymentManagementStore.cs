@@ -88,6 +88,6 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
         }
     }
 
-    private static bool IsUniqueViolation(DbUpdateException error) =>
+    internal static bool IsUniqueViolation(DbUpdateException error) =>
         error.InnerException is SqlException { Number: 2601 or 2627 };
 }

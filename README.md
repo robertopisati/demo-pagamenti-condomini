@@ -14,10 +14,9 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 ## Funzionalità
 
 - Disponibili via API REST con account demo e autenticazione JWT: consultazione di condomini e fornitori, registrazione e consultazione delle fatture, approvazione e consultazione dello stato e dello storico delle disposizioni.
+- Disponibili via Worker CLI: elaborazione delle disposizioni autorizzate e dovute, simulazione persistente degli esiti e riconciliazione per chiave di idempotenza.
 
 ### Funzionalità previste
-- Elaborazione da terminale delle disposizioni autorizzate e giunte a scadenza, tramite un provider simulato persistente.
-- Riconciliazione degli esiti incerti e protezione dai duplicati in caso di richieste ripetute o concorrenti.
 - Consultazione dello storico e aggiornamenti delle notifiche nelle viste desktop e mobile.
 
 ## Documentazione
@@ -31,13 +30,13 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 | API | C#, .NET 10 LTS, ASP.NET Core Web API, Identity, JWT Bearer, REST e OpenAPI |
 | Interfaccia e aggiornamenti previsti | Blazor WebAssembly e SignalR |
 | Persistenza | Entity Framework Core 10, SQL Server 2025 Standard Developer e Docker Compose |
-| Elaborazione prevista | Worker CLI .NET |
+| Elaborazione | Worker CLI .NET |
 | Test | xUnit |
 | Documentazione | Markdown, Mermaid, Zensical, Python 3.14.5 e GitHub Actions |
 
 ## Stato del progetto
 
-Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati e l’API REST di Payment Management. Il Worker CLI, l’esecuzione simulata e l’interfaccia web sono previsti nelle milestone successive.
+Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management e il Worker CLI per il Payment Processing simulato. L’interfaccia web e gli aggiornamenti realtime sono previsti nelle milestone successive.
 
 ## Getting Started
 
@@ -126,6 +125,74 @@ Remove-Variable authHeaders, login
 La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details. Un token assente o non valido restituisce `401`, mentre un’identità autenticata senza il permesso richiesto riceve `403`. Il login è limitato a dieci richieste al minuto per IP, oltre le quali restituisce `429`. Dopo cinque password errate l’account resta bloccato per cinque minuti.
 
 Per verificare le nove operazioni REST con Postman v12, apri la suite YAML v3 e seleziona l’ambiente `Local`. Le istruzioni per la configurazione e il Runner sono nella [guida Postman](tests/postman/README.md).
+
+### Worker CLI
+
+Imposta `ConnectionStrings__CondoPaymentManager` nel terminale del worker come nella sezione Database locale. Usa la stessa banca dati migrata dell’API. Il worker è avviabile anche ad API spenta.
+
+```powershell
+dotnet run --project src/CondoPaymentManager.Worker -- process
+dotnet run --project src/CondoPaymentManager.Worker -- reconcile
+```
+
+`process` elabora i job di esecuzione dovuti. `reconcile` verifica quelli di riconciliazione. Entrambi recuperano le esecuzioni con lease scaduta. Ogni batch acquisisce al massimo una volta ciascun job della propria lista iniziale. I codici di uscita sono `0` per batch concluso, `1` per errore operativo, `2` per argomenti o configurazione non validi e `130` per annullamento tramite Ctrl+C.
+
+| Variabile | Valori |
+|---|---|
+| `PaymentWorker__LeaseSeconds` | Secondi interi positivi, predefiniti a 120 |
+| `PaymentWorker__ReconciliationSeconds` | Secondi interi positivi prima di riprovare un lookup inconcludente, predefiniti a 60 |
+| `PaymentWorker__Simulation` | `Success` (predefinito), `Reject`, `TimeoutAfterAcceptance`, `InconclusiveLookup` |
+
+In PowerShell assegna le variabili con `$env:` nello stesso terminale da cui avvii il worker. Il processo eredita i valori a ogni avvio. Per esempio, queste impostazioni usano una lease di due minuti e ripianificano un lookup inconcludente dopo dieci secondi, così puoi ripetere la verifica più rapidamente durante la demo.
+
+```powershell
+$env:PaymentWorker__LeaseSeconds = '120'
+$env:PaymentWorker__ReconciliationSeconds = '10'
+```
+
+`PaymentWorker__Simulation` controlla il comportamento del provider bancario simulato per l’intero batch. Con `process` determina l’esito di un nuovo invio o simula la perdita della risposta. Con `reconcile` il provider consulta il proprio registro, con la possibilità di simulare un lookup inconcludente.
+
+| Modalità | Effetto |
+|---|---|
+| `Success` | `process` registra e conferma l’accettazione. `reconcile` restituisce l’esito già registrato, se presente. |
+| `Reject` | `process` registra un rifiuto definitivo e la disposizione passa a `Failed`. |
+| `TimeoutAfterAcceptance` | `process` registra l’accettazione nel mock e simula la perdita della risposta. La disposizione resta `Unknown` fino alla verifica. |
+| `InconclusiveLookup` | `reconcile` restituisce un esito inconcludente anche se il mock ha un record. La disposizione resta `Unknown` e il job viene ripianificato. |
+
+Per provare successo, rifiuto e timeout, autorizza **una nuova fattura già dovuta per ciascuna prova** in un database dimostrativo isolato. Esegui una sola coppia di comandi alla volta, perché `process` elabora tutte le disposizioni dovute.
+
+```powershell
+# Prima prova: verifica Executed
+$env:PaymentWorker__Simulation = 'Success'
+dotnet run --project src/CondoPaymentManager.Worker -- process
+
+# Seconda prova, con una nuova disposizione: verifica Failed
+$env:PaymentWorker__Simulation = 'Reject'
+dotnet run --project src/CondoPaymentManager.Worker -- process
+
+# Terza prova, con una nuova disposizione: verifica Unknown
+$env:PaymentWorker__Simulation = 'TimeoutAfterAcceptance'
+dotnet run --project src/CondoPaymentManager.Worker -- process
+```
+
+Sulla disposizione `Unknown` della terza prova puoi simulare una consultazione inconcludente. Poi attendi l’intervallo configurato e ripeti `reconcile` con `Success`. Il worker recupera l’accettazione già registrata e aggiorna la disposizione a `Executed` senza inviarla di nuovo. Cambiare modalità lascia invariati gli esiti già registrati dal mock.
+
+```powershell
+$env:PaymentWorker__Simulation = 'InconclusiveLookup'
+dotnet run --project src/CondoPaymentManager.Worker -- reconcile
+
+# Attendi l'intervallo di riconciliazione configurato prima di riprovare
+$env:PaymentWorker__Simulation = 'Success'
+dotnet run --project src/CondoPaymentManager.Worker -- reconcile
+```
+
+Per ripristinare i valori predefiniti nella sessione corrente:
+
+```powershell
+Remove-Item Env:PaymentWorker__Simulation, Env:PaymentWorker__LeaseSeconds, Env:PaymentWorker__ReconciliationSeconds
+```
+
+La [procedura Postman](tests/postman/README.md#payment-engine-con-worker-cli) mostra come verificare gli stati e lo storico dopo ogni comando.
 
 Per leggere la documentazione su GitHub, parti dalla [panoramica](docs/index.md). Per consultare il sito in locale, apri PowerShell nella cartella del repository.
 

@@ -1,0 +1,10 @@
+$kind: collection
+description: Scenario manuale con il Worker CLI. Lasciare m4ExpectedStatus vuoto durante il Runner funzionale.
+order: 8000
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      if (!pm.environment.get("m4ExpectedStatus")) {
+          pm.execution.skipRequest();
+      }
+    language: text/javascript

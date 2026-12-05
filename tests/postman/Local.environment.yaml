@@ -26,3 +26,7 @@ values:
     value: ffffffff-ffff-4fff-bfff-ffffffffffff
   - key: accessToken
     value: ''
+  - key: m4ExpectedStatus
+    value: ''
+  - key: m4ProviderReference
+    value: ''

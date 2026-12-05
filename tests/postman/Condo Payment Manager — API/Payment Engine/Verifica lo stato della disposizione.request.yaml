@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/payments/{{paymentId}}"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Stato e riferimento della stessa disposizione", () => {
+          pm.response.to.have.status(200);
+          const row = pm.response.json();
+          const expected = pm.environment.get("m4ExpectedStatus");
+          pm.expect(row.id).to.equal(pm.environment.get("paymentId"));
+          pm.expect(row.status).to.equal(expected);
+          if (expected === "Executed" || expected === "Failed") {
+              pm.expect(row.providerReference).to.match(/^mock-[0-9a-f]{32}$/);
+              const reference = pm.environment.get("m4ProviderReference");
+              if (reference) {
+                  pm.expect(row.providerReference).to.equal(reference);
+              }
+              pm.environment.set("m4ProviderReference", row.providerReference);
+          } else {
+              pm.expect(row.providerReference).to.equal(null);
+          }
+      });
+    language: text/javascript
+order: 3000
