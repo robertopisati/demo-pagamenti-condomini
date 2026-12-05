@@ -1,0 +1,35 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "condoId": "{{condoId}}",
+      "supplierId": "{{supplierId}}",
+      "invoiceNumber": "{{invoiceNumber}}",
+      "amount": 42.12,
+      "dueDate": "2020-01-15"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      ["invoiceId", "actorId", "paymentId", "m4ProviderReference"].forEach(key => pm.environment.unset(key));
+      pm.environment.set("invoiceNumber", "POSTMAN-M4-" + pm.variables.replaceIn("{{$guid}}"));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Fattura sintetica già dovuta", () => {
+          pm.response.to.have.status(201);
+          const row = pm.response.json();
+          pm.expect(row.invoiceNumber).to.equal(pm.environment.get("invoiceNumber"));
+          pm.expect(row.dueDate).to.equal("2020-01-15");
+          pm.expect(row.registeredByUserId).to.be.a("string").and.not.empty;
+          pm.environment.set("invoiceId", row.id);
+          pm.environment.set("actorId", row.registeredByUserId);
+      });
+    language: text/javascript
+order: 1000

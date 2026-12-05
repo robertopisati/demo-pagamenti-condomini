@@ -1,5 +1,16 @@
 # Passaggio di consegne
 
+## M4 — Payment Engine — 2026-12-05
+
+- Chiusura approvata dal responsabile tecnico sul branch `feature/m4-payment-engine`, creato da `main` allineato al remoto a `40333a9`. M4 è completata in `ROADMAP.md`. La prossima milestone è M5 — Frontend.
+- `PaymentProcessingService.cs`, `EfPaymentProcessingStore.cs`, `SimulatedPaymentProvider.cs` e il progetto `CondoPaymentManager.Worker` introducono i batch `process` e `reconcile`, il recupero delle lease, la persistenza autonoma del mock e gli eventi e le notifiche atomici con l’esito. Lo schema SQL e i contratti REST esistenti sono riutilizzati. La solution include il Worker CLI.
+- Lease di 120 secondi e intervallo di riconciliazione di 60 secondi configurabili. Le istanze locali usano lo stesso orologio UTC. Il claim viene verificato prima della chiamata e la scrittura richiede token, lease e versione correnti. L’unicità nel registro del provider arbitra le richieste concorrenti. Una riconciliazione inconcludente ripianifica lo stesso job. Con un’interruzione prima dell’invio, il lookup può restare senza riscontro e il pagamento resta `Unknown`. Gli eventi automatici conservano la correlazione tecnica e l’evento di approvazione mantiene l’attore autenticato.
+- Nuovi test in `PaymentProcessingServiceTests.cs` e `PaymentProcessingTests.cs`. Verificati `dotnet restore --force-evaluate --no-http-cache`, `dotnet build -c Release --no-restore` e `dotnet test -c Release --no-build --no-restore` con **45 test superati e zero esclusioni** su SQL Server locale. La build ha riportato un avviso `NU1900` per accesso a `api.nuget.org` durante la verifica di vulnerabilità e zero errori di compilazione. `dotnet ef migrations has-pending-model-changes` non ha rilevato modifiche al modello.
+- Collaudo eseguito con Kestrel HTTPS, login JWT, database SQL Server temporaneo e CLI Release come processo distinto. Verificati successo, rifiuto, timeout dopo accettazione, riesecuzione con riferimento e storico invariati e riconciliazione finale. Il database della prova è stato eliminato. Il lookup inconcludente, la cancellazione e le corse sui claim sono stati verificati con xUnit.
+- Aggiornati README, guida e cartella **Payment Engine** della suite Postman YAML v3, workflow, modello dati, panoramica, architettura e ADR-0002. Verificata la sintassi dei sei script JavaScript aggiunti e la build `zensical build --clean --strict`. La procedura è predisposta per Postman Desktop. Il collaudo HTTPS è stato eseguito da PowerShell.
+- La sezione Worker CLI del README include esempi PowerShell per impostare e rimuovere le variabili e per provare le quattro modalità del provider. Verificati nuovamente Zensical strict e `git diff --check` per l’aggiornamento documentale.
+- La chiusura è inclusa nella stessa Pull Request dell’implementazione. L’integrazione in `main` richiede approvazione esplicita al merge.
+
 ## M3bis — Authentication & Authorization — 2026-12-05
 
 - Chiusura approvata dal responsabile tecnico sul branch `feature/m3bis-authentication`, creato da `main` a `517ca17`. M3bis è completata in `ROADMAP.md`. La prossima milestone è M4 — Payment Engine.
@@ -75,5 +86,4 @@ M2 — Data Layer è stata avviata su indicazione del responsabile tecnico. La c
 
 ## Attività rinviate
 
-- **M4** — definire i dettagli del claim, del recupero delle lease e della ripianificazione, verificando lookup inconcludenti e completamenti tardivi.
 - **M6** — un cursore del dispatcher che avanza per ID può saltare un evento se il suo commit diventa visibile in ritardo. Verificare commit concorrenti fuori ordine, riavvio del dispatcher, recupero REST dopo la riconnessione e deduplica degli aggiornamenti.

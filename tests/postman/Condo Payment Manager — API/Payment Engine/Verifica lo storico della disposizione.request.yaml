@@ -1,0 +1,32 @@
+$kind: http-request
+url: "{{baseUrl}}/api/payments/{{paymentId}}/events"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Autorizzazione, transizioni e attori nello storico", () => {
+          pm.response.to.have.status(200);
+          const events = pm.response.json();
+          const expected = pm.environment.get("m4ExpectedStatus");
+          const byStatus = status => events.filter(event => event.newStatus === status);
+          const authorization = byStatus("Authorized");
+          pm.expect(authorization).to.have.lengthOf(1);
+          pm.expect(authorization[0].actorUserId).to.equal(pm.environment.get("actorId"));
+          pm.expect(byStatus("Processing")).to.have.lengthOf(expected === "Authorized" ? 0 : 1);
+          const definitive = [...byStatus("Executed"), ...byStatus("Failed")];
+          pm.expect(definitive).to.have.lengthOf(["Executed", "Failed"].includes(expected) ? 1 : 0);
+          if (definitive.length) {
+              pm.expect(definitive[0].newStatus).to.equal(expected);
+          }
+          if (expected === "Unknown") {
+              pm.expect(byStatus("Unknown").filter(event => event.previousStatus === "Processing")).to.have.lengthOf(1);
+          }
+          events.filter(event => event.newStatus !== "Authorized").forEach(event => {
+              pm.expect(event.actorUserId).to.equal(null);
+              pm.expect(event.correlationId).to.be.a("string").and.not.empty;
+          });
+      });
+    language: text/javascript
+order: 4000

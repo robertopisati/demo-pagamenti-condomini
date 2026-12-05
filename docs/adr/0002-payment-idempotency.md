@@ -10,4 +10,4 @@
 
 **Motivazione:** privilegiare correttezza finanziaria e tracciabilità rispetto alla velocità apparente di recupero.
 
-**Conseguenze:** tabella mock e job di verifica univoco per pagamento e tipo. I dettagli operativi sono rinviati a M4. Sono previsti test concorrenti e simulazione di perdita della risposta. L'efficacia in produzione dipende anche dalle garanzie del partner reale.
+**Conseguenze:** tabella mock e job di verifica univoco per pagamento e tipo. Le transazioni applicative serializzano claim, recupero e completamento sul job. La scrittura del risultato verifica token, scadenza e `rowversion`. Il provider usa i vincoli univoci per far convergere inserimenti concorrenti sulla stessa transazione e verifica disposizione, fattura, valuta e importo associati alla chiave. Il [workflow](../payment-workflow.md) descrive i tempi e il comportamento dei batch. L'efficacia in produzione dipende anche dalle garanzie del partner reale.

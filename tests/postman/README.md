@@ -80,3 +80,15 @@ Esegui le richieste dipendenti nell’ordine della cartella. In particolare, pro
 - **Concorrenza reale.** Il retry Postman è sequenziale. `ConcurrentAndRepeatedApprovalsReturnSamePaymentAndOneEventAndJob` sincronizza due approvazioni concorrenti su SQL Server. Il rollback è verificato da `FailedJobInsertRollsBackApprovalAndReturnsGenericProblem`.
 
 Quando cambia una REST API, aggiorna richiesta, asserzioni e istruzioni interessate nella stessa modifica. Mantieni vuoti `demoPassword`, `accessToken` ed `expiredAccessToken` nel file YAML condiviso.
+
+## Payment Engine con Worker CLI
+
+Usa un database dimostrativo migrato, condiviso tra API e worker, con una sola nuova disposizione dovuta per prova. Il comando `process` si applica a tutte le disposizioni dovute del database. Configura la connessione nel terminale del worker come descritto nel [README](../../README.md#worker-cli).
+
+1. Seleziona **Local**, invia **Authentication → Login demo**, poi **Condos → Elenca condomini** e **Suppliers → Elenca fornitori**.
+2. Imposta localmente `m4ExpectedStatus` a `Authorized`. Nella cartella **Payment Engine** invia **Registra fattura già dovuta**, **Approva fattura dovuta** e le due richieste di verifica di stato e storico.
+3. Imposta `$env:PaymentWorker__Simulation = 'Success'` ed esegui `dotnet run --project src/CondoPaymentManager.Worker -- process`. Imposta in Postman `m4ExpectedStatus` a `Executed` e invia di nuovo le due verifiche. Riesegui lo stesso comando e reinvia le verifiche. Le asserzioni controllano lo stesso riferimento e una sola transizione definitiva. Il vincolo e i test SQL verificano l’unicità nel registro del provider.
+4. Ripeti il passo 2 con una nuova fattura. Imposta in PowerShell `$env:PaymentWorker__Simulation = 'Reject'`, esegui `process` e verifica `Failed` in Postman.
+5. Ripeti il passo 2 con una nuova fattura. Imposta `$env:PaymentWorker__Simulation = 'TimeoutAfterAcceptance'`, esegui `process` e verifica `Unknown`. Una nuova esecuzione di `process` lascia la disposizione in `Unknown`.
+6. Imposta `$env:PaymentWorker__Simulation = 'Success'` ed esegui `dotnet run --project src/CondoPaymentManager.Worker -- reconcile`. Verifica `Executed` e lo storico. Per provare anche il lookup inconcludente, esegui prima `reconcile` con `InconclusiveLookup` e verifica `Unknown`. Attendi la disponibilità del job ripianificato prima della verifica positiva. L’intervallo predefinito è 60 secondi.
+7. Svuota `m4ExpectedStatus` e `m4ProviderReference` nell’ambiente. Lascia `m4ExpectedStatus` vuoto durante il Runner funzionale, che salta le richieste della cartella **Payment Engine**.

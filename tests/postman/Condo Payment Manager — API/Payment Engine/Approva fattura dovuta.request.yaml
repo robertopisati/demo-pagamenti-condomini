@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices/{{invoiceId}}/approve"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Disposizione autorizzata", () => {
+          pm.response.to.have.status(200);
+          const row = pm.response.json();
+          pm.expect(row.invoiceId).to.equal(pm.environment.get("invoiceId"));
+          pm.expect(row.status).to.equal("Authorized");
+          pm.expect(row.providerReference).to.equal(null);
+          pm.expect(Date.parse(row.scheduledAt)).to.equal(Date.parse("2020-01-14T23:00:00Z"));
+          pm.environment.set("paymentId", row.id);
+      });
+    language: text/javascript
+order: 2000

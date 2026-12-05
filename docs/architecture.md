@@ -55,6 +55,8 @@ Nel PoC le anagrafiche sono in sola lettura. Il Payment Management comprende la 
 
 Il worker può essere avviato manualmente o richiamato da uno scheduler. Una tabella persistente rappresenta le attività da elaborare; la presa in carico avviene mediante aggiornamento atomico e controllo della concorrenza. Un token e una lease distinguono i tentativi e impediscono a un processo tardivo di sovrascrivere uno stato più recente. Una lease scaduta durante un invio richiede verifica dell'esito, non un nuovo invio automatico.
 
+Il Worker CLI offre due comandi batch, `process` e `reconcile`. Le transizioni e le notifiche sono persistite su SQL Server. Lo storico è consultabile dalle API di Payment Management. Gli eventi del worker hanno un identificativo di correlazione e l'evento di autorizzazione conserva il soggetto autenticato.
+
 L'API rileva gli eventi persistiti dal worker e invia un segnale SignalR ai client. Questi ricaricano i dati via REST; dopo una disconnessione effettuano un nuovo recupero dello stato. In questo modo SignalR non è il registro autorevole delle notifiche e non si presume che la memoria dei due processi sia condivisa. La distribuzione può ripetersi: i client deduplicano per ID. Il meccanismo di polling deve evitare di perdere eventi in caso di commit concorrenti e riavvio (ad esempio rileggendo una finestra di eventi e prevedendo recupero completo via REST).
 
 ## Stack tecnologico e alternative
