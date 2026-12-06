@@ -1,0 +1,64 @@
+@page "/app/fatture"
+@attribute [Authorize]
+@inherits ApiPage
+
+<PageTitle>Fatture · Condo Payment Manager</PageTitle>
+<header class="page-header">
+    <div><h1>Fatture</h1><p>Consulta le fatture registrate e le relative approvazioni.</p></div>
+    <a class="primary button" href="app/fatture/nuova">Registra fattura</a>
+</header>
+<LoadState Busy="Busy" Error="@Error?.Message" />
+@if (invoices is not null)
+{
+    <label class="check"><input type="checkbox" @bind="PendingOnly" /> Solo fatture da approvare</label>
+    var visible = invoices.Where(item => !PendingOnly || !payments.ContainsKey(item.Id)).ToArray();
+    if (visible.Length == 0)
+    {
+        <p class="panel empty">Nessuna fattura da mostrare.</p>
+    }
+    else
+    {
+        <div class="table-wrap panel">
+            <table class="responsive">
+                <thead><tr><th scope="col">Fattura</th><th scope="col">Condominio</th><th scope="col">Fornitore</th><th scope="col">Scadenza</th><th scope="col">Importo</th><th scope="col">Disposizione</th></tr></thead>
+                <tbody>
+                    @foreach (var item in visible)
+                    {
+                        <tr>
+                            <th scope="row"><a href="@($"app/fatture/{item.Id}")">@item.InvoiceNumber</a></th>
+                            <td data-label="Condominio">@condos.GetValueOrDefault(item.CondoId, "—")</td>
+                            <td data-label="Fornitore">@suppliers.GetValueOrDefault(item.SupplierId, "—")</td>
+                            <td data-label="Scadenza">@Display.Date(item.DueDate)</td>
+                            <td data-label="Importo">@Display.Money(item.Amount)</td>
+                            <td data-label="Disposizione">
+                                @if (payments.TryGetValue(item.Id, out var payment)) { <StatusBadge Status="@payment.Status" /> }
+                                else { <span class="status">Da approvare</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "daApprovare")] public bool PendingOnly { get; set; }
+    private InvoiceItem[]? invoices;
+    private Dictionary<Guid, PaymentItem> payments = [];
+    private Dictionary<Guid, string> condos = [];
+    private Dictionary<Guid, string> suppliers = [];
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        var invoiceTask = Api.InvoicesAsync();
+        var paymentTask = Api.PaymentsAsync();
+        var condoTask = Api.CondosAsync();
+        var supplierTask = Api.SuppliersAsync();
+        await Task.WhenAll(invoiceTask, paymentTask, condoTask, supplierTask);
+        payments = (await paymentTask).ToDictionary(item => item.InvoiceId);
+        condos = (await condoTask).ToDictionary(item => item.Id, item => item.Name);
+        suppliers = (await supplierTask).ToDictionary(item => item.Id, item => item.Name);
+        invoices = await invoiceTask;
+    });
+}

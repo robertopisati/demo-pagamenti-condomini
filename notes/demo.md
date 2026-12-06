@@ -1,13 +1,10 @@
 # Note operative — scenario dimostrativo
 
-Durata obiettivo: 5–7 minuti. La seguente procedura è prevista, non ancora eseguibile.
+Durata obiettivo 5–7 minuti. Usa un database demo isolato, con i dati sintetici della migrazione iniziale e senza disposizioni autorizzate e dovute prima della prova.
 
-1. Avviare ambiente locale e dati seed: un amministratore, due condomini, tre fornitori, cinque fatture non approvate. Aprire portale desktop e finestra browser stretta (vista mobile, non app nativa).
-2. Mostrare le anagrafiche, registrare dal portale una fattura da EUR 450 con scadenza odierna; ricaricarla/visualizzarla sul mobile.
-3. Approvare la fattura dal mobile; mostrare pagamento autorizzato nel portale.
-4. Avviare da terminale il worker (contratto CLI previsto): `dotnet run --project src/CondoPaymentManager.Worker -- payments process --scenario success`.
-5. Mostrare riferimento simulato, stato Executed, evento e notifica in entrambe le finestre.
-6. Ripetere il comando: nessuna nuova transazione mock per quel pagamento.
-7. Se utile, creare una seconda fattura e usare `--scenario timeout-after-accept`; mostrare Unknown, poi `payments reconcile` per recuperare l'esito senza reinvio.
-
-Il seed non deve includere altri job autorizzati e dovuti durante lo scenario. I comandi dovranno essere confermati e aggiornati in M4. Preparare reset deterministico e una registrazione video solo dopo il completamento. Non presentare schermate o log fittizi come risultati reali.
+1. Avvia SQL Server, applica le migrazioni e avvia l’applicazione HTTPS seguendo il README. Apri il portale da desktop e da un secondo browser in una finestra stretta. Per un telefono fisico, usa la configurazione HTTPS LAN del README.
+2. Accedi con lo stesso account demo nelle due sessioni. Mostra le anagrafiche e registra dal desktop una fattura da 450,00 EUR con scadenza odierna.
+3. Apri la fattura dalla sessione mobile, conferma l’approvazione e apri la disposizione. Mostra lo stato **Autorizzato**.
+4. Nel terminale configurato per lo stesso database, imposta `$env:PaymentWorker__Simulation = 'Success'` ed esegui `dotnet run --project src/CondoPaymentManager.Worker -- process`.
+5. Apri la stessa disposizione anche dal desktop. Usa **Aggiorna** in entrambe le sessioni e mostra **Eseguito**, il riferimento del provider simulato e gli eventi. Ripeti `process` e verifica che riferimento e storico restino invariati.
+6. Per mostrare la riconciliazione, registra e approva un’altra fattura già dovuta. Imposta la modalità `TimeoutAfterAcceptance`, esegui `process` e aggiorna per mostrare **Esito incerto**. Imposta la modalità `Success`, esegui `dotnet run --project src/CondoPaymentManager.Worker -- reconcile` e aggiorna per mostrare l’esito recuperato e l’evento di riconciliazione.

@@ -13,7 +13,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 ## Funzionalità
 
-- Disponibili via API REST con account demo e autenticazione JWT: consultazione di condomini e fornitori, registrazione e consultazione delle fatture, approvazione e consultazione dello stato e dello storico delle disposizioni.
+- Disponibili dal portale web e via API REST con account demo e autenticazione JWT: consultazione di condomini e fornitori, registrazione e consultazione delle fatture, approvazione e consultazione dello stato e dello storico delle disposizioni.
 - Disponibili via Worker CLI: elaborazione delle disposizioni autorizzate e dovute, simulazione persistente degli esiti e riconciliazione per chiave di idempotenza.
 
 ### Funzionalità previste
@@ -94,7 +94,13 @@ dotnet run --project src/CondoPaymentManager.Api
 
 Il profilo Development legge i segreti utente. Per configurazione esterna puoi usare `ConnectionStrings__CondoPaymentManager`, `Authentication__SigningKey` e `Authentication__DemoPassword`. Il primo avvio con la password iniziale crea `demo-admin` tramite Identity. Gli avvii successivi conservano l'hash esistente. Dopo il primo provisioning puoi rimuovere la password iniziale con `dotnet user-secrets remove Authentication:DemoPassword --project src/CondoPaymentManager.Api`. User Secrets conserva la configurazione sul profilo locale in chiaro ed è destinato allo sviluppo.
 
-L’API ascolta su `https://localhost:5443` su loopback. In Development, apri [Swagger UI](https://localhost:5443/swagger), esegui `POST /api/auth/login` con `userName` e `password`, quindi incolla il solo valore di `accessToken` in **Authorize**. Il token dura 15 minuti. Ripeti il login alla scadenza. La specifica OpenAPI è disponibile su `/openapi/v1.json` in Development.
+Apri il [portale](https://localhost:5443/) e accedi con l’account demo configurato. Registra una fattura con scadenza odierna. In una seconda finestra accedi con lo stesso account, apri la fattura e conferma l’approvazione. Avvia il comando `process` descritto nella sezione Worker CLI in un terminale configurato per lo stesso database. Apri la disposizione in entrambe le sessioni e usa **Aggiorna** per visualizzare stato e storico. Il token dura 15 minuti e resta in memoria nella singola sessione. Accedi di nuovo dopo la scadenza o dopo un ricaricamento completo del browser.
+
+Il server ascolta su loopback per impostazione predefinita. Per provare un telefono sulla stessa rete privata, usa un nome risolvibile dal dispositivo o un IP LAN stabile. Configura per Kestrel un certificato HTTPS il cui SAN corrisponda esattamente al nome o all’IP utilizzato. Il telefono deve già considerare attendibile la CA emittente. Per una CA di sviluppo privata installa soltanto il suo certificato pubblico sul dispositivo di prova, secondo la procedura del sistema operativo, e rimuovilo al termine. Conserva PFX, chiave privata e password sul PC, fuori dal repository.
+
+Nella configurazione locale di Kestrel imposta `Kestrel:Endpoints:DemoLan:Url` su `https://<IP-LAN-del-PC>:5443` e `Kestrel:Endpoints:DemoLan:Certificate:Path` sul PFX. Fornisci `Kestrel:Endpoints:DemoLan:Certificate:Password` tramite User Secrets o configurazione esterna. Se serve anche il loopback, configura un secondo endpoint con il certificato localhost. Limita la porta 5443 nel firewall al profilo privato e al dispositivo o alla sottorete di prova. Usa sul telefono l’URL HTTPS corrispondente al SAN e interrompi l’ascolto LAN al termine. Mantieni SQL Server su loopback.
+
+Per consultare il contratto REST in Development, apri [Swagger UI](https://localhost:5443/swagger), esegui `POST /api/auth/login` e incolla il solo campo `accessToken` in **Authorize**. La specifica OpenAPI è disponibile su `/openapi/v1.json`.
 
 Per provare lo stesso flusso da un secondo terminale PowerShell:
 

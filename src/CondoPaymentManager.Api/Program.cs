@@ -62,6 +62,8 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -69,6 +71,8 @@ app.UseAuthorization();
 
 app.MapAuthentication();
 app.MapPaymentManagement();
+app.MapGet("/", () => Results.Redirect("/app")).AllowAnonymous();
+app.MapFallbackToFile("/app/{*path:nonfile}", "index.html").AllowAnonymous();
 await app.ProvisionDemoAdministratorAsync();
 app.Run();
 

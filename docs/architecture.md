@@ -92,7 +92,7 @@ La modularità logica mantiene una via evolutiva: estrarre un componente solo a 
 - `src/CondoPaymentManager.Core`: entità, transizioni e servizi applicativi.
 - `src/CondoPaymentManager.Infrastructure`: EF Core, persistenza e mock.
 - `src/CondoPaymentManager.Worker`: CLI e composizione dipendenze.
-- `src/CondoPaymentManager.Web`: Blazor responsive.
+- `src/CondoPaymentManager.Web`: Blazor WebAssembly responsive, con asset e rotte UI serviti dalla API sotto lo stesso origin HTTPS. Il portale si apre sotto `/app` e usa DTO HTTP locali al client. Pagine e componenti chiamano un servizio REST che gestisce Bearer e Problem Details. Le informazioni si aggiornano con la navigazione o con il comando **Aggiorna**.
 - `tests/CondoPaymentManager.Tests`: unit e integration test.
 
 Solution: `CondoPaymentManager.sln` (o formato `.slnx` se scelto esplicitamente). Core non dipende da API, UI o worker; Infrastructure implementa i contratti applicativi. API e worker compongono le dipendenze. Non è prevista una seconda applicazione per la vista mobile.

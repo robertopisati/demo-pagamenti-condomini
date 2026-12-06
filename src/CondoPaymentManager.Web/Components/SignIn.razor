@@ -1,0 +1,60 @@
+@inject PaymentApi Api
+@inject DemoSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>Accedi · Condo Payment Manager</PageTitle>
+<section class="login panel">
+    <h1>Accedi</h1>
+    <p>Usa il tuo account dimostrativo per gestire fatture e pagamenti.</p>
+    @if (Session.Expired)
+    {
+        <p class="notice" role="status">La sessione è scaduta. Accedi di nuovo per continuare.</p>
+    }
+    <EditForm Model="credentials" OnValidSubmit="SubmitAsync">
+        <DataAnnotationsValidator />
+        <label for="username">Nome utente</label>
+        <InputText id="username" @bind-Value="credentials.UserName" autocomplete="username" required maxlength="256" />
+        <label for="password">Password</label>
+        <InputText id="password" @bind-Value="credentials.Password" type="password" autocomplete="current-password" required maxlength="256" />
+        @if (error is not null)
+        {
+            <p class="error" role="alert">@error</p>
+        }
+        <button class="primary" disabled="@busy" type="submit">@(busy ? "Accesso in corso…" : "Accedi")</button>
+    </EditForm>
+</section>
+
+@code {
+    [Parameter] public bool OpenDashboard { get; set; }
+    private readonly Credentials credentials = new();
+    private string? error;
+    private bool busy;
+
+    private async Task SubmitAsync()
+    {
+        if (busy) return;
+
+        busy = true;
+        error = null;
+        try
+        {
+            await Api.LoginAsync(credentials.UserName, credentials.Password);
+            if (OpenDashboard) Navigation.NavigateTo("app", replace: true);
+        }
+        catch (ApiException exception)
+        {
+            error = exception.Message;
+        }
+        finally
+        {
+            credentials.Password = "";
+            busy = false;
+        }
+    }
+
+    private sealed class Credentials
+    {
+        public string UserName { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}

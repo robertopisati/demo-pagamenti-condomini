@@ -10,8 +10,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
     <ProjectReference Include="../CondoPaymentManager.Infrastructure/CondoPaymentManager.Infrastructure.csproj" />
+    <ProjectReference Include="../CondoPaymentManager.Web/CondoPaymentManager.Web.csproj" />
   </ItemGroup>
 </Project>

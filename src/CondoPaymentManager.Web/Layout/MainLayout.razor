@@ -1,0 +1,32 @@
+@inherits LayoutComponentBase
+@inject DemoSession Session
+@inject NavigationManager Navigation
+
+<a class="skip" href="#main">Salta al contenuto</a>
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" href="app"><span class="brand-mark" aria-hidden="true">CP</span><span>Condo Payment <br />Manager</span></a>
+        <AuthorizeView>
+            <nav aria-label="Navigazione principale">
+                <NavLink href="app" Match="NavLinkMatch.All">Panoramica</NavLink>
+                <NavLink href="app/fatture">Fatture</NavLink>
+                <NavLink href="app/pagamenti">Pagamenti</NavLink>
+                <NavLink href="app/condomini">Condomini</NavLink>
+                <NavLink href="app/fornitori">Fornitori</NavLink>
+            </nav>
+            <div class="account">
+                <span>@context.User.Identity?.Name</span>
+                <button type="button" class="quiet" @onclick="Logout">Esci</button>
+            </div>
+        </AuthorizeView>
+    </aside>
+    <main id="main" tabindex="-1">@Body</main>
+</div>
+
+@code {
+    private void Logout()
+    {
+        Session.End();
+        Navigation.NavigateTo("app/accedi", replace: true);
+    }
+}
