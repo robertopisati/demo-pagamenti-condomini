@@ -12,7 +12,7 @@ Piano di lavoro interno per il solo esercizio dimostrativo; non è una roadmap d
 | M4 — Payment Engine | Completata | CLI processa job, mock persistente, timeout e riconciliazione, doppia esecuzione senza duplicati; test concorrenti |
 | M5 — Frontend | Completata | Login nelle due viewport, JWT in memoria, nuovo accesso alla scadenza, liste, inserimento fattura web e approvazione mobile via REST |
 | M6 — Notifications | Completata | Hub autenticato, aggiornamento desktop e mobile, lettura condivisa per utente, chiusura alla scadenza del JWT, riconnessione, recupero REST e deduplica |
-| M7 — Quality & Delivery | In corso | Build/test CI, avvio riproducibile, reset demo, revisione sicurezza e pubblicazione autorizzata |
+| M7 — Quality & Delivery | Completata | Build/test CI, avvio riproducibile, reset demo, revisione sicurezza e pubblicazione autorizzata |
 
 M7.1 — Quality & Security Review completata con approvazione del responsabile tecnico il 6 dicembre 2026.
 
@@ -21,6 +21,8 @@ M7.2 — Containerization completata con approvazione del responsabile tecnico i
 M7.3 — CI/CD & Delivery completata. I workflow sono passati sulla PR #11 e su `main`. Il ruleset Protect main richiede la build documentale e il job applicativo.
 
 M7.4 — Final Documentation & Demo approvata il 6 dicembre 2026. La PR include il collaudo Compose, la traccia dimostrativa, le schermate e la bozza delle note di release.
+
+La chiusura di M7 è approvata. La pubblicazione di `v1.0.0-poc` attende la verifica del commit definitivo su `main` e l’autorizzazione esplicita per tag e release.
 
 ## Regole
 Una milestone alla volta, diff piccolo, test e revisione prima del commit. Le stime sono orientative: ridurre funzionalità anziché sacrificare correttezza finanziaria. Se il tempo è limitato, priorità al percorso di successo e al test di duplicazione.

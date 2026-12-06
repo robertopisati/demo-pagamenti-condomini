@@ -1,5 +1,14 @@
 # Passaggio di consegne
 
+## M7.5 — Final Release — 2026-12-06
+
+- Il responsabile tecnico ha approvato la chiusura documentale di M7 e le note della pre-release `v1.0.0-poc`. Il branch `feature/m7-release` parte da `892cdbb126341ea637dd58a68361df9d9e625331`, verificato su `origin/main`. Le PR #1–#13 risultano integrate. `ROADMAP.md` registra la chiusura di M7 e `notes/publishing.md` contiene il testo della release e la sequenza di pubblicazione.
+- Sul candidato sono riusciti [Application](https://github.com/robertopisati/demo-pagamenti-condomini/actions/runs/47678100684) e [Documentation](https://github.com/robertopisati/demo-pagamenti-condomini/actions/runs/47678100657), inclusi i due controlli obbligatori. Audit NuGet riuscito, build Release con zero avvisi ed errori, 55 test SQL Server superati senza esclusioni e collaudo Compose da progetto isolato riuscito. Build Zensical strict e deploy Pages riusciti. Verificati via HTTP la panoramica, i requisiti, la metodologia, le due schermate e il file delle attribuzioni.
+- La matrice in `notes/demo.md` collega le evidenze ai requisiti F01–F08 e NF01–NF08. Riutilizzati il collaudo M7.4 su due viewport, il riavvio con persistenza e le 51 richieste Postman con 91 asserzioni e zero errori. La revisione M7.1 copre riservatezza e licenze. La ricerca mirata sul candidato non ha rilevato formati comuni di token o chiavi private nei file tracciati. Licenza MIT per il codice originale e condizioni distinte per dipendenze e immagini di base.
+- GO tecnico nel perimetro dimostrativo. La prova LAN su telefono fisico resta aperta. Le due viewport browser coprono il criterio responsive. Restano applicabili i limiti documentati, inclusi dati sintetici, account condiviso, singola istanza API e provider simulato.
+- Sul diff di chiusura, esclusivamente documentale, sono riusciti `zensical build --clean --strict` e `git diff --check`. I test applicativi riportati sopra si riferiscono alla CI del candidato.
+- Per la chiusura documentale è prevista una PR verso `main`. Dopo il merge, verificare i controlli obbligatori e Pages sul commit definitivo. Richiedere le autorizzazioni esplicite prima di commit, push e merge e, sul commit definitivo verificato, prima di creare il tag annotato e pubblicare la GitHub Release. Tag e release sono assenti al momento della verifica del candidato.
+
 ## Consolidamento della documentazione pubblica — 2026-12-06
 
 - Attività autonoma sul branch `feature/documentation-consolidation`, basato su `origin/main` al commit `ba84278`. Approvato il piano documentale. Nessuna modifica applicativa, architetturale o allo stato delle milestone.
