@@ -19,7 +19,7 @@ if ($LASTEXITCODE -ne 0 -or $binding -ne "127.0.0.1:$($settings.DEMO_HTTPS_PORT)
 function Invoke-DemoRequest {
     param([string]$Path, [string]$Method = 'GET', [hashtable]$Body, [string]$Token)
 
-    $arguments = @('--silent', '--show-error', '--fail', '--noproxy', '*',
+    $arguments = @('--silent', '--show-error', '--fail', '--noproxy', 'localhost',
         '--cacert', $settings.DEMO_CA_FILE, '--max-time', '20', '--request', $Method, "$baseUrl$Path")
     if ($Token) {
         $arguments += @('--header', "Authorization: Bearer $Token")
