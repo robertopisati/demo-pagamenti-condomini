@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using CondoPaymentManager.Core;
 using CondoPaymentManager.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,13 @@ if (string.IsNullOrWhiteSpace(connection) ||
 }
 
 using var cancellation = new CancellationTokenSource();
+using var termination = OperatingSystem.IsWindows()
+    ? null
+    : PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+    {
+        context.Cancel = true;
+        cancellation.Cancel();
+    });
 ConsoleCancelEventHandler cancel = (_, eventArgs) =>
 {
     eventArgs.Cancel = true;

@@ -16,5 +16,7 @@ Piano di lavoro interno per il solo esercizio dimostrativo; non è una roadmap d
 
 M7.1 — Quality & Security Review completata con approvazione del responsabile tecnico il 6 dicembre 2026.
 
+M7.2 — Containerization completata con approvazione del responsabile tecnico il 6 dicembre 2026.
+
 ## Regole
 Una milestone alla volta, diff piccolo, test e revisione prima del commit. Le stime sono orientative: ridurre funzionalità anziché sacrificare correttezza finanziaria. Se il tempo è limitato, priorità al percorso di successo e al test di duplicazione.
