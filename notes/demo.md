@@ -1,13 +1,53 @@
-# Note operative — scenario dimostrativo
+# Note operative — demo del Condo Payment Manager
 
-Durata obiettivo 5–7 minuti. Usa un database demo isolato, con i dati sintetici della migrazione iniziale e senza disposizioni autorizzate e dovute prima della prova.
+Durata indicativa 10–15 minuti, con ambiente preparato prima della presentazione. Il percorso usa una sola installazione con dati sintetici e due sessioni browser indipendenti.
 
-1. Avvia SQL Server, applica le migrazioni e avvia l’applicazione HTTPS seguendo il README. Apri il portale da desktop e da un secondo browser in una finestra stretta. Per un telefono fisico, usa la configurazione HTTPS LAN del README.
-2. Accedi nelle due sessioni con `demo-admin` e la password dimostrativa `amministratore`. Usa un’istanza isolata con dati sintetici. Mostra le anagrafiche e registra dal desktop una fattura da 450,00 EUR con scadenza odierna.
-3. Lascia aperto il dettaglio della fattura su desktop. Apri la fattura dall’elenco mobile e conferma l’approvazione. Mostra lo stato **Autorizzato** e la notifica in entrambe le sessioni, poi apri la disposizione su ciascuna.
-4. Nel terminale configurato per lo stesso database, imposta `$env:PaymentWorker__Simulation = 'Success'` ed esegui `dotnet run --project src/CondoPaymentManager.Worker -- process`.
-5. Attendi **Eseguito** in entrambe le sessioni e mostra il riferimento del provider simulato, gli eventi e la voce **Notifiche**. Ripeti `process` e verifica che riferimento e storico restino invariati.
-6. Registra e approva una seconda fattura già dovuta. Usa la modalità `Reject`, esegui `process` e mostra la notifica di rifiuto e lo stato **Rifiutato**.
-7. Registra e approva un’altra fattura già dovuta. Imposta `TimeoutAfterAcceptance` ed esegui `process`. Attendi **Esito incerto** in entrambe le sessioni. Interrompi la connessione della sessione mobile, imposta la modalità `Success` ed esegui `dotnet run --project src/CondoPaymentManager.Worker -- reconcile`. Osserva l’aggiornamento su desktop.
-8. Ripristina la connessione mobile e apri **Notifiche**. Verifica una sola voce per l’esito recuperato, il collegamento alla disposizione e la cronologia della riconciliazione. Se il JWT è scaduto, accedi nuovamente e verifica lo stesso storico.
-9. Apri **Notifiche** su entrambi i dispositivi. Apri una notifica da desktop e verifica che l’etichetta **Da leggere** scompaia anche su mobile e che entrambi i contatori diminuiscano. Ripeti la prova con mobile disconnesso da SignalR e verifica il riallineamento alla riconnessione.
+## Preparazione
+
+1. Dalla radice del repository, segui la [guida Docker Compose](../README.md#avvio-dimostrativo-con-docker-compose) per generare la configurazione in `.demo/` e rendere attendibile il certificato pubblico di prova. Usa una porta libera. Per un telefono fisico, segui la [configurazione LAN](../README.md#accesso-dalla-rete-locale).
+2. Scegli un nome di progetto libero, per esempio `condo-demo-01`. Il primo avvio crea un volume con il seed. Usa lo stesso progetto per tutti i comandi e prepara l’immagine del Worker prima della presentazione.
+
+   ```powershell
+   $demoCompose = @('compose', '--env-file', '.demo/compose.env', '-p', 'condo-demo-01')
+   docker @demoCompose up -d --build --wait
+   docker @demoCompose build worker
+   docker @demoCompose ps -a
+   ```
+
+3. Apri il portale in una sessione desktop e in un secondo profilo browser con viewport mobile. Tieni disponibile la password locale di `demo-admin` da `.demo/compose.env`. Verifica che il database della demo non contenga disposizioni già dovute prima delle prove.
+
+## Sequenza da mostrare
+
+| Tempo | Azione | Riscontro da mostrare |
+|---|---|---|
+| 0–2 min | Presenta il perimetro del PoC e accedi nelle due sessioni. | Stesso account demo, due connessioni indipendenti. L’API ospita Blazor, REST, hub e dispatcher. Il Worker usa la stessa logica applicativa e lo stesso SQL Server. |
+| 2–5 min | Registra da desktop `DEMO-M7-001` da 450,25 EUR con scadenza già trascorsa. Aprila e approvala da mobile mentre il desktop ne mostra il dettaglio. Apri la disposizione in entrambe le sessioni. | Stato **Autorizzato**, storico e notifica nelle due viste. |
+| 5–7 min | Esegui `process` in modalità `Success` e ripetilo. | Entrambe le viste passano a **Eseguito**. Il riferimento del provider e lo storico restano gli stessi dopo il secondo batch. |
+| 7–9 min | Registra e approva `DEMO-M7-002` già dovuta, poi esegui `process` con `Reject`. | Stato **Rifiutato** e relativa notifica. |
+| 9–12 min | Registra e approva `DEMO-M7-003` già dovuta. Esegui `process` con `TimeoutAfterAcceptance`, apri la disposizione nelle due viste e porta offline solo la sessione mobile. Esegui `reconcile` e riattiva la rete mobile. | **Esito incerto**, poi **Eseguito** con evento di riconciliazione. Lo storico mobile recupera l’esito mancato. Apri la notifica su desktop e verifica che la lettura si sincronizzi anche sulla vista mobile. |
+| 12–15 min | Arresta e riavvia lo stack. Accedi di nuovo e apri la disposizione e le notifiche. | La disposizione conserva riferimento ed eventi, lo storico conserva le letture. Mostra dove la CI verifica build, audit, test SQL Server e avvio Compose. Chiudi ricordando dati sintetici, provider simulato, account condiviso e singola istanza API. |
+
+Esegui ogni batch nel momento indicato nella tabella. `process` elabora tutte le disposizioni autorizzate e dovute nel database del progetto.
+
+```powershell
+docker @demoCompose run --rm -e PaymentWorker__Simulation=Success worker process
+docker @demoCompose run --rm -e PaymentWorker__Simulation=Reject worker process
+docker @demoCompose run --rm -e PaymentWorker__Simulation=TimeoutAfterAcceptance worker process
+docker @demoCompose run --rm worker reconcile
+docker @demoCompose down
+docker @demoCompose up -d --wait
+```
+
+Per ripetere da seed pulito, arresta il progetto precedente con `down` e scegli un nuovo nome, per esempio `condo-demo-02`. Il nuovo progetto usa un proprio volume. Conserva il volume precedente per eventuali verifiche. La sua rimozione richiede un’autorizzazione esplicita e l’identificazione del volume dimostrativo.
+
+## Evidenze da consultare
+
+| Requisiti | Verifica |
+|---|---|
+| F01–F03 | Anagrafiche, registrazione, approvazione e richieste ripetute con Postman. Rollback e approvazioni concorrenti con xUnit su SQL Server. |
+| F04, F06, F07 | Due sessioni mostrano successo, rifiuto ed esito incerto. Il Worker ripete il batch e riconcilia. Il registro mock conferma una sola transazione per ciascun pagamento riconciliato o verificato dopo la riesecuzione. |
+| F05, F08 | Login HTTPS in due profili indipendenti, aggiornamenti SignalR, recupero REST mobile e lettura condivisa. La suite xUnit copre JWT scaduti e permessi insufficienti. |
+| NF01–NF04, NF08 | Compose da volume nuovo, riavvio e conservazione di stato, storico e notifiche. CI con audit NuGet, build Release, xUnit su SQL Server e prova Compose. |
+| NF05–NF07 | Viewport desktop e mobile in Chrome, architettura a monolite modulare e validazione server-side delle operazioni. |
+
+[Requisiti e criteri](../docs/requirements.md) · [Architettura](../docs/architecture.md) · [Suite Postman](../tests/postman/README.md)

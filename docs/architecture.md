@@ -92,7 +92,7 @@ Una soluzione a microservizi avrebbe senso con confini di dominio maturi, carich
 
 La modularità logica mantiene una via evolutiva: estrarre un componente solo a fronte di misure di carico, esigenze di disponibilità o confini organizzativi che lo giustifichino. Non è previsto un orchestratore dedicato.
 
-## Struttura prevista del codice
+## Struttura del codice
 
 - `src/CondoPaymentManager.Api`: endpoint, hosting UI, dispatcher SignalR.
 - `src/CondoPaymentManager.Core`: entità, transizioni e servizi applicativi.
@@ -101,7 +101,7 @@ La modularità logica mantiene una via evolutiva: estrarre un componente solo a 
 - `src/CondoPaymentManager.Web`: Blazor WebAssembly responsive, con asset e rotte UI serviti dalla API sotto lo stesso origin HTTPS. Il portale si apre sotto `/app` e usa DTO HTTP locali al client. Pagine e componenti chiamano un servizio REST che gestisce Bearer e Problem Details. Le informazioni si aggiornano con la navigazione o con il comando **Aggiorna**.
 - `tests/CondoPaymentManager.Tests`: unit e integration test.
 
-Solution: `CondoPaymentManager.sln` (o formato `.slnx` se scelto esplicitamente). Core non dipende da API, UI o worker; Infrastructure implementa i contratti applicativi. API e worker compongono le dipendenze. Non è prevista una seconda applicazione per la vista mobile.
+La soluzione `CondoPaymentManager.sln` raccoglie i progetti. Core definisce dominio e contratti applicativi. Infrastructure implementa i contratti di persistenza e del provider simulato. API e Worker compongono le dipendenze. Il portale Web adatta il layout alla viewport.
 
 ## API di Payment Management
 

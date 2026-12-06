@@ -45,6 +45,8 @@ Per la verifica completa, seleziona la collection e scegli **Run**. Imposta **Fu
 
 Ogni registrazione genera un numero `POSTMAN-<UUID>`. Il run completo crea due fatture sintetiche e le rispettive disposizioni, una nella sequenza funzionale e una nello scenario End-to-End. Le asserzioni di unicità filtrano per l’ID generato nel run. Le fatture restano nel database dopo la prova. Esegui lo scenario su un database dimostrativo senza elaborare le disposizioni generate durante il run.
 
+La stessa suite si può eseguire in locale con **Postman CLI** senza autenticarsi al servizio. Passa la directory della collection v3 e il file di ambiente con `-e`. Usa `--env-var` per URL e credenziali specifici della prova e `--ssl-extra-ca-certs` per fornire il certificato pubblico attendibile in PEM, quando necessario. Il run completo richiede il profilo Development per la richiesta OpenAPI. Il profilo Compose dimostrativo usa Production, quindi per provare l’intera suite usa l’API Development su un database isolato. [Comandi collection Postman CLI](https://learning.postman.com/docs/postman-cli/postman-cli-collections)
+
 ## Se una richiesta parte senza risposta o viene saltata
 
 - Se in alto a destra compare **No Environment** o `{{baseUrl}}` resta evidenziato come non risolto, seleziona **Local** prima di premere **Send**. Controlla la stessa selezione nella schermata del Runner. Il controllo preliminare salta l’invio se l’URL locale non è disponibile o non è HTTPS.
