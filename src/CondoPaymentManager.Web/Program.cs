@@ -14,5 +14,6 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<DemoSession>();
 builder.Services.AddScoped<AuthenticationStateProvider>(services => services.GetRequiredService<DemoSession>());
 builder.Services.AddScoped<PaymentApi>();
+builder.Services.AddScoped<LiveNotifications>();
 
 await builder.Build().RunAsync();

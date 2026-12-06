@@ -1,6 +1,6 @@
 @page "/app/pagamenti"
 @attribute [Authorize]
-@inherits ApiPage
+@inherits LivePaymentPage
 
 <PageTitle>Pagamenti · Condo Payment Manager</PageTitle>
 <header class="page-header">
@@ -11,7 +11,7 @@
 @if (payments is not null)
 {
     <label class="filter">Stato
-        <select @bind="SelectedStatus">
+        <select autocomplete="off" data-lpignore="true" @bind="SelectedStatus">
             <option value="">Tutti gli stati</option>
             @foreach (var status in Display.PaymentStatuses) { <option value="@status">@Display.Status(status)</option> }
         </select>
@@ -50,7 +50,7 @@
 
     protected override Task OnInitializedAsync() => RefreshAsync();
 
-    private Task RefreshAsync() => RunAsync(async () =>
+    protected override Task RefreshAsync() => RunAsync(async () =>
     {
         var invoiceTask = Api.InvoicesAsync();
         var paymentTask = Api.PaymentsAsync();

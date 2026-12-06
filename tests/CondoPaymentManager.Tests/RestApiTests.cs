@@ -128,6 +128,8 @@ public sealed class RestApiTests
         var job = Assert.Single(await context.Jobs.ToListAsync());
         Assert.Equal((payment.Id, JobKind.Execute, JobStatus.Pending, payment.ScheduledAt),
             (job.PaymentId, job.Kind, job.Status, job.AvailableAt));
+        var notice = Assert.Single(await context.Notifications.ToListAsync());
+        Assert.Equal((DemoUser.AdministratorId, approvalEvent.Id), (notice.UserId, notice.PaymentEventId));
 
         async Task<PaymentResponse> ApproveAsync(HttpClient client)
         {
@@ -161,6 +163,7 @@ public sealed class RestApiTests
         Assert.Empty(await context.Payments.ToListAsync());
         Assert.Empty(await context.PaymentEvents.ToListAsync());
         Assert.Empty(await context.Jobs.ToListAsync());
+        Assert.Empty(await context.Notifications.ToListAsync());
     }
 
     [Fact]
@@ -180,6 +183,7 @@ public sealed class RestApiTests
         Assert.True(paths.GetProperty("/api/invoices").TryGetProperty("post", out _));
         Assert.True(paths.GetProperty("/api/invoices/{id}/approve").TryGetProperty("post", out _));
         Assert.True(paths.GetProperty("/api/payments/{id}/events").TryGetProperty("get", out _));
+        Assert.True(paths.GetProperty("/api/notifications").GetProperty("get").GetProperty("security")[0].TryGetProperty("Bearer", out _));
     }
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -206,18 +210,28 @@ public sealed class RestApiTests
         return client;
     }
 
-    internal static WebApplicationFactory<Program> OpenApi(string connectionString, IInterceptor? interceptor = null, bool provision = false) =>
+    internal static WebApplicationFactory<Program> OpenApi(string connectionString, IInterceptor? interceptor = null,
+        bool provision = false, bool useLocalDemoPassword = false, bool resetLocalDemoPassword = false) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
-            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+            {
+                var settings = new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:CondoPaymentManager"] = connectionString,
                     ["Authentication:SigningKey"] = Convert.ToBase64String(TestSigningKey),
                     ["Authentication:DemoPassword"] = provision ? TestPassword : null,
+                    ["Authentication:ResetLocalDemoPassword"] = resetLocalDemoPassword.ToString(),
                     ["Logging:EventLog:LogLevel:Default"] = "None",
-                }));
+                };
+                if (!useLocalDemoPassword)
+                {
+                    settings["Authentication:LocalDemoPassword"] = null;
+                }
+
+                configuration.AddInMemoryCollection(settings);
+            });
             if (interceptor is not null)
             {
                 builder.ConfigureServices(services =>

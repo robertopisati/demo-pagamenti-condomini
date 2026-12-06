@@ -1,10 +1,10 @@
 # Suite Postman del Condo Payment Manager
 
-La collection contiene le richieste per le nove operazioni REST di M3bis e un controllo del documento OpenAPI. Le prove usano l’API in Development, un database locale con dati sintetici e l’account `demo-admin`.
+La collection comprende le operazioni REST di Payment Management e dello storico notifiche, oltre al controllo del documento OpenAPI. Le prove usano l’API in Development, un database locale con dati sintetici e l’account `demo-admin`.
 
 ## Avvio
 
-Dalla radice del repository, segui la [configurazione locale](../../README.md#database-locale) se Docker, la stringa di connessione o le migrazioni devono ancora essere configurati. La [sezione API REST locale](../../README.md#api-rest-locale) spiega come generare la chiave JWT, impostare la password di provisioning e rendere attendibile il certificato di sviluppo. Per un ambiente già configurato, esegui:
+Dalla radice del repository, segui la [configurazione locale](../../README.md#database-locale) se Docker, la stringa di connessione o le migrazioni devono ancora essere configurati. La [sezione API REST locale](../../README.md#api-rest-locale) spiega come generare la chiave JWT e rendere attendibile il certificato di sviluppo. Per un ambiente già configurato, esegui:
 
 ```powershell
 docker compose up -d --wait
@@ -31,22 +31,13 @@ localResources:
 
 ## Variabili locali
 
-Nel selettore in alto a destra, sostituisci **No Environment** con **Local** e controlla che `{{baseUrl}}` si risolva in `https://localhost:5443`. Imposta il valore **locale** di `demoPassword` con la password provisionata per `demo-admin`. Usa il valore locale di `demoUserName` se devi modificare il nome inviato. Imposta `baseUrl` solo se hai cambiato la porta HTTPS. Usa un URL `https://localhost` senza slash finale.
+Nel selettore in alto a destra, sostituisci **No Environment** con **Local** e controlla che `{{baseUrl}}` si risolva in `https://localhost:5443`. L’ambiente include già `demo-admin` e la password pubblica `amministratore`. Se Postman conserva un vecchio valore locale, sostituiscilo con `amministratore`. Usa `https://localhost` senza slash finale.
 
 Il login imposta il valore locale di `accessToken` e la collection applica automaticamente l’autenticazione Bearer. Gli ID e il numero di fattura vengono popolati dalle richieste. `expiredAccessToken` serve soltanto per la prova manuale della scadenza.
 
-Se la password iniziale è ancora presente nei segreti utente, questo comando copia negli appunti solo quel valore:
+La password pubblica rende la demo ripetibile senza script o password manager. Usa l’ambiente solo con dati sintetici e con l’API raggiungibile dai dispositivi di prova. Conserva eventuali credenziali personalizzate esclusivamente nei valori locali.
 
-```powershell
-dotnet user-secrets list --project src/CondoPaymentManager.Api |
-    ForEach-Object {
-        if ($_ -match '^Authentication:DemoPassword = (.+)$') {
-            Set-Clipboard -Value $Matches[1]
-        }
-    }
-```
-
-Esegui le prove nella sessione desktop, in locale. Mantieni vuoti i valori condivisi di password e token, usa il Runner locale e lascia disattivati il salvataggio delle risposte del run e la persistenza dei valori del Runner. Il Runner conserva i valori durante la singola esecuzione. Per gli invii singoli, Postman conserva i valori locali nell’ambiente selezionato. Dopo le prove, svuota i valori locali di `accessToken` ed `expiredAccessToken`. Evita di condividere esportazioni di un ambiente valorizzato, risposte di login o output della console.
+Esegui le prove nella sessione desktop, in locale. Mantieni vuoti i valori condivisi dei token, usa il Runner locale e lascia disattivati il salvataggio delle risposte del run e la persistenza dei valori del Runner. Il Runner conserva i valori durante la singola esecuzione. Per gli invii singoli, Postman conserva i valori locali nell’ambiente selezionato. Dopo le prove, svuota i valori locali di `accessToken` ed `expiredAccessToken`. Evita di condividere esportazioni di un ambiente valorizzato, risposte di login o output della console.
 
 ## Collection Runner
 
@@ -79,7 +70,7 @@ Esegui le richieste dipendenti nell’ordine della cartella. In particolare, pro
 - **Lockout e rate limiting.** I test xUnit verificano il blocco dopo cinque password errate e il limite di dieci richieste di login al minuto per IP. La suite manuale usa credenziali incomplete o un nome sconosciuto; attendi il reset della finestra se più esecuzioni ravvicinate raggiungono il limite.
 - **Concorrenza reale.** Il retry Postman è sequenziale. `ConcurrentAndRepeatedApprovalsReturnSamePaymentAndOneEventAndJob` sincronizza due approvazioni concorrenti su SQL Server. Il rollback è verificato da `FailedJobInsertRollsBackApprovalAndReturnsGenericProblem`.
 
-Quando cambia una REST API, aggiorna richiesta, asserzioni e istruzioni interessate nella stessa modifica. Mantieni vuoti `demoPassword`, `accessToken` ed `expiredAccessToken` nel file YAML condiviso.
+Quando cambia una REST API, aggiorna richiesta, asserzioni e istruzioni interessate nella stessa modifica. Mantieni vuoti `accessToken` ed `expiredAccessToken` nel file YAML condiviso.
 
 ## Payment Engine con Worker CLI
 
@@ -92,3 +83,9 @@ Usa un database dimostrativo migrato, condiviso tra API e worker, con una sola n
 5. Ripeti il passo 2 con una nuova fattura. Imposta `$env:PaymentWorker__Simulation = 'TimeoutAfterAcceptance'`, esegui `process` e verifica `Unknown`. Una nuova esecuzione di `process` lascia la disposizione in `Unknown`.
 6. Imposta `$env:PaymentWorker__Simulation = 'Success'` ed esegui `dotnet run --project src/CondoPaymentManager.Worker -- reconcile`. Verifica `Executed` e lo storico. Per provare anche il lookup inconcludente, esegui prima `reconcile` con `InconclusiveLookup` e verifica `Unknown`. Attendi la disponibilità del job ripianificato prima della verifica positiva. L’intervallo predefinito è 60 secondi.
 7. Svuota `m4ExpectedStatus` e `m4ProviderReference` nell’ambiente. Lascia `m4ExpectedStatus` vuoto durante il Runner funzionale, che salta le richieste della cartella **Payment Engine**.
+
+## Notifiche
+
+La cartella **End-to-End** verifica che `GET /api/notifications` restituisca una sola notifica di autorizzazione per la disposizione appena approvata anche dopo il retry. Le pagine contengono fino a 50 risultati dal più recente e il valore `nextOffset` da passare come parametro `offset` per continuare. `nextOffset` vale `null` a fine elenco. La prova con `offset=-1` attende HTTP 400. Per la consegna in tempo reale, usa le due sessioni browser della [traccia demo](../../notes/demo.md).
+
+La sequenza segna la notifica come letta tramite `PUT /api/notifications/{id}/read` e verifica che lo storico restituisca lo stesso `readAt`. Il campo `unreadCount` conta tutte le notifiche da leggere dell’utente. Per verificare l’idempotenza, confronta il timestamp della prima risposta con quello di un secondo invio dello stesso PUT.

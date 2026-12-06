@@ -1,6 +1,6 @@
 @page "/app/fatture/{Id:guid}"
 @attribute [Authorize]
-@inherits ApiPage
+@inherits LivePaymentPage
 
 <PageTitle>Dettaglio fattura · Condo Payment Manager</PageTitle>
 <a class="back" href="app/fatture">← Fatture</a>
@@ -46,6 +46,7 @@
 
 @code {
     [Parameter] public Guid Id { get; set; }
+    protected override bool IsAffected(Notice notice) => notice.InvoiceId == Id;
     [SupplyParameterFromQuery(Name = "registrata")] public bool Registered { get; set; }
     private InvoiceItem? invoice;
     private PaymentItem? payment;
@@ -58,10 +59,10 @@
         invoice = null;
         payment = null;
         confirming = false;
-        return RefreshAsync();
+        return RefreshForParametersAsync();
     }
 
-    private Task RefreshAsync() => RunAsync(async () =>
+    protected override Task RefreshAsync() => RunAsync(async () =>
     {
         var id = Id;
         var invoiceTask = Api.InvoiceAsync(id);
@@ -70,6 +71,11 @@
         await Task.WhenAll(invoiceTask, condoTask, supplierTask);
         var current = await invoiceTask;
         var currentPayment = (await Api.PaymentsAsync()).SingleOrDefault(item => item.InvoiceId == id);
+        if (id != Id)
+        {
+            return;
+        }
+
         condo = (await condoTask).FirstOrDefault(item => item.Id == current.CondoId)?.Name ?? "—";
         supplier = (await supplierTask).FirstOrDefault(item => item.Id == current.SupplierId)?.Name ?? "—";
         payment = currentPayment;
@@ -78,7 +84,12 @@
 
     private Task ApproveAsync() => RunAsync(async () =>
     {
-        payment = await Api.ApproveAsync(Id);
-        confirming = false;
+        var id = Id;
+        var approved = await Api.ApproveAsync(id);
+        if (id == Id)
+        {
+            payment = approved;
+            confirming = false;
+        }
     });
 }

@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/notifications?offset=0"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Notifica letta ancora presente nello storico", () => {
+          pm.response.to.have.status(200);
+          const page = pm.response.json();
+          const notification = page.items.find(row => row.id === pm.environment.get("notificationId"));
+          pm.expect(notification).to.be.an("object");
+          pm.expect(notification.readAt).to.equal(pm.environment.get("notificationReadAt"));
+          pm.expect(page.unreadCount).to.be.at.least(page.items.filter(row => row.readAt === null).length);
+      });
+    language: text/javascript
+order: 11500

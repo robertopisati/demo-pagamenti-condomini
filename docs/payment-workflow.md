@@ -8,14 +8,14 @@ La registrazione non implica autorizzazione, così come l’approvazione non imp
 
 Una volta registrata la fattura, l’amministratore può consultarla da entrambe le interfacce e verificare il condominio interessato, il fornitore, il numero della fattura, l’importo e la scadenza. L’approvazione è un’azione esplicita dell’amministratore, distinta dalla registrazione e dalla successiva esecuzione automatica.
 
-Nel PoC l’approvazione avviene in un unico passaggio: un solo amministratore autorizza l’intero importo della fattura. Il sistema verifica lato server la validità dei dati e l’eventuale esistenza di una disposizione già associata. Se la richiesta è valida e non esiste ancora una disposizione, crea atomicamente il pagamento in stato `Authorized`, il relativo evento iniziale e il job pianificato per l’esecuzione. Nessun movimento finanziario viene effettuato in questa fase.
+Nel PoC un solo amministratore autorizza l’intero importo della fattura. Il sistema verifica lato server la validità dei dati e l’eventuale esistenza di una disposizione già associata. Quando l’approvazione crea una nuova disposizione, l’API salva insieme il pagamento in stato `Authorized`, il relativo evento iniziale, il job pianificato e la notifica di autorizzazione. L’esecuzione finanziaria avviene nel passaggio successivo.
 
 ### Scenari di approvazione
 
 | Scenario | Comportamento del sistema | Conseguenza |
 |---|---|---|
 | Fattura registrata, non ancora approvata | L’amministratore può consultarla e rimandare la decisione. | Nessuna disposizione o job di pagamento; il worker non può eseguirla. |
-| Approvazione valida | Il sistema registra l’autorizzazione creando disposizione, evento e job in un’unica transazione. | La disposizione entra nello stato `Authorized`. |
+| Approvazione valida | Il sistema registra l’autorizzazione creando disposizione, evento, job e notifica in un’unica transazione. | La disposizione entra nello stato `Authorized`. |
 | Approvazione non valida | Il sistema rifiuta la richiesta, ad esempio in presenza di riferimenti non validi o importo non ammissibile. | Nessuna nuova disposizione o attività viene creata; la fattura rimane non approvata se non era già stata autorizzata. |
 | Approvazione ripetuta o concorrente | Il sistema riconosce la disposizione esistente, anche se la richiesta arriva contemporaneamente da desktop e mobile. | Viene restituita la stessa disposizione, senza duplicare eventi iniziali o job e senza alterarne lo stato corrente. |
 | Errore durante la registrazione dell’approvazione | Se la transazione non viene completata, tutte le modifiche correlate vengono annullate. Se il commit è avvenuto ma la risposta è andata persa, una nuova richiesta recupera la disposizione esistente. | Nessuna approvazione parziale e nessuna duplicazione. |
@@ -31,7 +31,7 @@ flowchart TD
     C -->|No| E{Richiesta valida?}
     E -->|No| F[Richiesta rifiutata]
     F --> A
-    E -->|Sì| G[Creazione atomica di disposizione, evento e job]
+    E -->|Sì| G[Creazione atomica di disposizione, evento, job e notifica]
     G --> H[Disposizione Authorized]
 ```
 
@@ -95,4 +95,4 @@ Il job interroga il mock con la chiave stabile. Un lookup inconcludente, compres
 
 Il worker acquisisce un lock di aggiornamento SQL Server sul job, ricontrolla disponibilità e stato e registra il claim con una lease di due minuti per impostazione predefinita. Il controllo prima della chiamata riduce la finestra in cui un worker tardivo può arrivare al provider. La lease può scadere durante la chiamata. Il token, la lease e la versione del pagamento proteggono la scrittura dello stato applicativo. Il vincolo univoco sulla chiave di idempotenza protegge il registro del provider dalle richieste concorrenti o ripetute. Le verifiche delle lease usano la stessa sorgente UTC del worker, condivisa dalle istanze sulla macchina della demo.
 
-Stato, evento, notifica e completamento job sono atomici. Le notifiche realtime possono ripetersi; la UI deduplica per ID e ricarica da REST. Non si promette exactly-once distribuito: il mock dimostra idempotenza e recupero controllato.
+Stato, evento, notifica e completamento del job sono atomici. Anche l’approvazione salva la notifica insieme alla disposizione, all’evento e al job. Il dispatcher può ripetere un invio se si arresta prima di registrarlo. La UI deduplica le notifiche per ID e recupera lo stato corrente da REST. La garanzia di idempotenza del pagamento è indipendente dai tentativi di distribuzione.

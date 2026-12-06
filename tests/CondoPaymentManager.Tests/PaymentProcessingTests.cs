@@ -35,8 +35,10 @@ public sealed class PaymentProcessingTests
         Assert.NotNull(Assert.Single(events, x => x.NewStatus == PaymentStatus.Authorized).ActorUserId);
         Assert.All(events.Where(x => x.NewStatus != PaymentStatus.Authorized), item => Assert.Null(item.ActorUserId));
         Assert.Equal(JobStatus.Completed, (await db.Jobs.SingleAsync(x => x.PaymentId == due.Id)).Status);
+        var notices = await new EfNotificationStore(db).ListAsync(DemoUser.AdministratorId, 0, 10, default);
+        Assert.Equal(3, notices.Length);
         Assert.Equal(Assert.Single(events, x => x.NewStatus == PaymentStatus.Executed).Id,
-            (await db.Notifications.SingleAsync()).PaymentEventId);
+            Assert.Single(notices, item => item.Status == PaymentStatus.Executed).PaymentEventId);
     }
 
     [SqlServerFact]
@@ -51,7 +53,8 @@ public sealed class PaymentProcessingTests
         Assert.Equal(PaymentStatus.Failed, (await db.Payments.FindAsync(payment.Id))!.Status);
         Assert.Equal(MockOutcome.Rejected, (await db.MockTransactions.SingleAsync()).Outcome);
         Assert.Equal(JobStatus.Completed, (await db.Jobs.SingleAsync()).Status);
-        Assert.Equal("Pagamento rifiutato.", (await db.Notifications.SingleAsync()).Message);
+        var notices = await new EfNotificationStore(db).ListAsync(DemoUser.AdministratorId, 0, 10, default);
+        Assert.Equal("Pagamento rifiutato.", Assert.Single(notices, item => item.Status == PaymentStatus.Failed).Message);
     }
 
     [SqlServerFact]
@@ -148,7 +151,10 @@ public sealed class PaymentProcessingTests
         var executed = await db.Payments.AsNoTracking().SingleAsync();
         Assert.Equal(PaymentStatus.Executed, executed.Status);
         Assert.Equal((await db.MockTransactions.SingleAsync()).ProviderReference, executed.ProviderReference);
-        Assert.Equal(2, await db.Notifications.CountAsync());
+        var notices = await new EfNotificationStore(db).ListAsync(DemoUser.AdministratorId, 0, 10, default);
+        Assert.Equal(3, notices.Length);
+        Assert.Single(notices, item => item.Status == PaymentStatus.Unknown);
+        Assert.Single(notices, item => item.Status == PaymentStatus.Executed);
         Assert.Equal(2, await db.Jobs.CountAsync(x => x.Status == JobStatus.Completed));
         Assert.Equal(5, await db.PaymentEvents.CountAsync(x => x.PaymentId == payment.Id));
     }

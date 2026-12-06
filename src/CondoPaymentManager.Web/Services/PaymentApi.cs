@@ -28,8 +28,13 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
     public Task<PaymentItem[]> PaymentsAsync() => SendAsync<PaymentItem[]>(HttpMethod.Get, "payments");
     public Task<PaymentItem> PaymentAsync(Guid id) => SendAsync<PaymentItem>(HttpMethod.Get, $"payments/{id}");
     public Task<PaymentHistoryItem[]> HistoryAsync(Guid id) => SendAsync<PaymentHistoryItem[]>(HttpMethod.Get, $"payments/{id}/events");
+    public Task<NotificationPage> NotificationsAsync(int offset = 0, CancellationToken cancellationToken = default) =>
+        SendAsync<NotificationPage>(HttpMethod.Get, $"notifications?offset={offset}", cancellationToken: cancellationToken);
+    public Task<NoticeRead> ReadNotificationAsync(Guid id, CancellationToken cancellationToken) =>
+        SendAsync<NoticeRead>(HttpMethod.Put, $"notifications/{id}/read", cancellationToken: cancellationToken);
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool authenticate = true)
+    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool authenticate = true,
+        CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(method, $"api/{path}");
         var token = authenticate ? session.GetToken() : null;
@@ -50,7 +55,7 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
 
         try
         {
-            using var response = await http.SendAsync(request);
+            using var response = await http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.Unauthorized && token is not null)
@@ -60,7 +65,7 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
                 }
 
                 var problem = response.Content.Headers.ContentType?.MediaType == "application/problem+json"
-                    ? await response.Content.ReadFromJsonAsync<ApiProblem>()
+                    ? await response.Content.ReadFromJsonAsync<ApiProblem>(cancellationToken)
                     : null;
                 var message = response.StatusCode switch
                 {
@@ -73,14 +78,14 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
                 throw new ApiException(message, problem?.Errors);
             }
 
-            return await response.Content.ReadFromJsonAsync<T>() ??
+            return await response.Content.ReadFromJsonAsync<T>(cancellationToken) ??
                 throw new ApiException("Il servizio ha restituito una risposta vuota.");
         }
         catch (HttpRequestException)
         {
             throw new ApiException("Connessione al servizio non disponibile.");
         }
-        catch (TaskCanceledException)
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ApiException("Il servizio non ha risposto in tempo.");
         }

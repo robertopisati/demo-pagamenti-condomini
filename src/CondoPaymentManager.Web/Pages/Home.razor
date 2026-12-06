@@ -1,6 +1,6 @@
 @page "/app"
 @attribute [Authorize]
-@inherits ApiPage
+@inherits LivePaymentPage
 
 <PageTitle>Panoramica · Condo Payment Manager</PageTitle>
 <header class="page-header">
@@ -29,7 +29,7 @@
 
     protected override Task OnInitializedAsync() => RefreshAsync();
 
-    private Task RefreshAsync() => RunAsync(async () =>
+    protected override Task RefreshAsync() => RunAsync(async () =>
     {
         var invoicesTask = Api.InvoicesAsync();
         var paymentsTask = Api.PaymentsAsync();

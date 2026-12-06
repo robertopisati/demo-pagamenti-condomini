@@ -258,6 +258,9 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("DispatchedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -265,6 +268,9 @@ namespace CondoPaymentManager.Infrastructure.Migrations
 
                     b.Property<Guid>("PaymentEventId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
@@ -276,9 +282,17 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                     b.HasIndex("UserId", "PaymentEventId")
                         .IsUnique();
 
+                    b.HasIndex("UserId", "ReadAt")
+                        .HasFilter("[ReadAt] IS NULL");
+
+                    b.HasIndex("DispatchedAt", "CreatedAt", "Id")
+                        .HasFilter("[DispatchedAt] IS NULL");
+
                     b.ToTable("notifications", null, t =>
                         {
                             t.HasCheckConstraint("CK_notifications_CreatedAt", "DATEPART(TZOFFSET, [CreatedAt]) = 0");
+
+                            t.HasCheckConstraint("CK_notifications_ReadAt", "DATEPART(TZOFFSET, [ReadAt]) = 0");
                         });
                 });
 

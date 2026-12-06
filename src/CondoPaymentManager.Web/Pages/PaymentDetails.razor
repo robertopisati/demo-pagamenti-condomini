@@ -1,6 +1,6 @@
 @page "/app/pagamenti/{Id:guid}"
 @attribute [Authorize]
-@inherits ApiPage
+@inherits LivePaymentPage
 
 <PageTitle>Dettaglio disposizione · Condo Payment Manager</PageTitle>
 <a class="back" href="app/pagamenti">← Pagamenti</a>
@@ -13,7 +13,7 @@
 {
     @if (payment.Status == "Unknown")
     {
-        <p class="notice uncertain" role="status"><strong>Esito incerto.</strong> In attesa di verifica presso il provider simulato. Aggiorna la pagina dopo la riconciliazione.</p>
+        <p class="notice uncertain" role="status"><strong>Esito incerto.</strong> In attesa di verifica presso il provider simulato.</p>
     }
     <dl class="panel details">
         <div><dt>Fattura</dt><dd><a href="@($"app/fatture/{payment.InvoiceId}")">@invoiceNumber</a></dd></div>
@@ -56,6 +56,7 @@
 
 @code {
     [Parameter] public Guid Id { get; set; }
+    protected override bool IsAffected(Notice notice) => notice.PaymentId == Id;
     private PaymentItem? payment;
     private PaymentHistoryItem[] history = [];
     private string invoiceNumber = "";
@@ -63,15 +64,21 @@
     protected override Task OnParametersSetAsync()
     {
         payment = null;
-        return RefreshAsync();
+        return RefreshForParametersAsync();
     }
 
-    private Task RefreshAsync() => RunAsync(async () =>
+    protected override Task RefreshAsync() => RunAsync(async () =>
     {
-        var current = await Api.PaymentAsync(Id);
+        var id = Id;
+        var current = await Api.PaymentAsync(id);
         var invoiceTask = Api.InvoiceAsync(current.InvoiceId);
         var historyTask = Api.HistoryAsync(current.Id);
         await Task.WhenAll(invoiceTask, historyTask);
+        if (id != Id)
+        {
+            return;
+        }
+
         invoiceNumber = (await invoiceTask).InvoiceNumber;
         history = (await historyTask).OrderByDescending(item => item.CreatedAt).ToArray();
         payment = current;

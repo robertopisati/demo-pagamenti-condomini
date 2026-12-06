@@ -5,6 +5,7 @@ using CondoPaymentManager.Core;
 using CondoPaymentManager.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
@@ -39,6 +40,20 @@ internal static class ApiAuthentication
                 options.TokenValidationParameters = issuer.ValidationParameters;
                 options.Events = new JwtBearerEvents
                 {
+                    OnMessageReceived = context =>
+                    {
+                        var browserTransport = HttpMethods.IsGet(context.Request.Method) ||
+                            context.HttpContext.Features.Get<IHttpExtendedConnectFeature>() is
+                                { IsExtendedConnect: true, Protocol: "websocket" };
+                        if (browserTransport && context.Request.Path.Equals(Notifications.HubPath) &&
+                            !context.Request.Headers.ContainsKey("Authorization") &&
+                            context.Request.Query.TryGetValue("access_token", out var token) && token.Count == 1)
+                        {
+                            context.Token = token[0];
+                        }
+
+                        return Task.CompletedTask;
+                    },
                     OnTokenValidated = context =>
                     {
                         if (context.Principal is null || !TryGetSubject(context.Principal, out _))
@@ -112,16 +127,17 @@ internal static class ApiAuthentication
     {
         // Validate signing configuration before accepting requests.
         _ = app.Services.GetRequiredService<JwtIssuer>();
+        var localPassword = app.Environment.IsDevelopment()
+            ? app.Configuration["Authentication:LocalDemoPassword"]
+            : null;
         var password = app.Configuration["Authentication:DemoPassword"];
-        if (string.IsNullOrEmpty(password))
+        var useLocalPassword = string.IsNullOrEmpty(password) && !string.IsNullOrEmpty(localPassword);
+        if (useLocalPassword)
         {
-            return;
+            password = localPassword;
         }
 
-        await using var scope = app.Services.CreateAsyncScope();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var existing = await users.FindByIdAsync(DemoUser.AdministratorId.ToString());
-        if (existing is not null)
+        if (string.IsNullOrEmpty(password))
         {
             return;
         }
@@ -131,12 +147,40 @@ internal static class ApiAuthentication
             throw new InvalidOperationException("The demo administrator password must have at most 256 characters.");
         }
 
-        var result = await users.CreateAsync(new ApplicationUser
+        await using var scope = app.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var existing = await users.FindByIdAsync(DemoUser.AdministratorId.ToString());
+        if (existing is not null)
+        {
+            if (useLocalPassword && app.Configuration.GetValue<bool>("Authentication:ResetLocalDemoPassword"))
+            {
+                var hasher = users.PasswordHasher;
+                existing.PasswordHash = hasher.HashPassword(existing, password);
+                existing.SecurityStamp = Guid.NewGuid().ToString();
+                existing.AccessFailedCount = 0;
+                existing.LockoutEnd = null;
+                EnsureProvisioned(await users.UpdateAsync(existing));
+            }
+
+            return;
+        }
+
+        var user = new ApplicationUser
         {
             Id = DemoUser.AdministratorId,
             UserName = DemoUserName,
-        }, password);
+        };
+        if (useLocalPassword)
+        {
+            // Only the public Development credential bypasses password complexity validation.
+            user.PasswordHash = users.PasswordHasher.HashPassword(user, password);
+        }
 
+        EnsureProvisioned(useLocalPassword ? await users.CreateAsync(user) : await users.CreateAsync(user, password));
+    }
+
+    private static void EnsureProvisioned(IdentityResult result)
+    {
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(

@@ -7,4 +7,6 @@ public sealed class Notification
     public Guid PaymentEventId { get; init; }
     public required string Message { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset? DispatchedAt { get; set; }
+    public DateTimeOffset? ReadAt { get; set; }
 }

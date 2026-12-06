@@ -9,11 +9,11 @@
 <LoadState Busy="Busy" Error="@(Error?.Errors is null ? Error?.Message : "Controlla i dati indicati.")" />
 @if (condos is { Length: > 0 } && suppliers is { Length: > 0 })
 {
-    <EditForm class="panel invoice-form" Model="form" OnValidSubmit="SaveAsync">
+    <EditForm class="panel invoice-form" autocomplete="off" Model="form" OnValidSubmit="SaveAsync">
         <DataAnnotationsValidator />
         <div>
             <label for="condo">Condominio</label>
-            <InputSelect id="condo" @bind-Value="form.CondoId" required aria-describedby="condo-errors">
+            <InputSelect id="condo" data-lpignore="true" @bind-Value="form.CondoId" required aria-describedby="condo-errors">
                 <option value="">Seleziona un condominio</option>
                 @foreach (var item in condos) { <option value="@item.Id">@item.Name</option> }
             </InputSelect>
@@ -21,7 +21,7 @@
         </div>
         <div>
             <label for="supplier">Fornitore</label>
-            <InputSelect id="supplier" @bind-Value="form.SupplierId" required aria-describedby="supplier-errors">
+            <InputSelect id="supplier" data-lpignore="true" @bind-Value="form.SupplierId" required aria-describedby="supplier-errors">
                 <option value="">Seleziona un fornitore</option>
                 @foreach (var item in suppliers) { <option value="@item.Id">@item.Name</option> }
             </InputSelect>
@@ -29,17 +29,17 @@
         </div>
         <div>
             <label for="invoice-number">Numero fattura</label>
-            <InputText id="invoice-number" @bind-Value="form.Number" required aria-describedby="number-errors" />
+            <InputText id="invoice-number" data-lpignore="true" @bind-Value="form.Number" required aria-describedby="number-errors" />
             <div id="number-errors"><ValidationMessage For="() => form.Number" /><FieldErrors Field="invoiceNumber" Errors="Error?.Errors" /></div>
         </div>
         <div>
             <label for="invoice-amount">Importo in EUR</label>
-            <InputText id="invoice-amount" @bind-Value="form.Amount" inputmode="decimal" required aria-describedby="amount-errors" />
+            <InputText id="invoice-amount" data-lpignore="true" @bind-Value="form.Amount" inputmode="decimal" required aria-describedby="amount-errors" />
             <div id="amount-errors"><FieldErrors Field="amount" Errors="Error?.Errors" />@if (amountInvalid) { <p class="validation-message" role="alert">Inserisci un importo positivo con al massimo due decimali.</p> }</div>
         </div>
         <div>
             <label for="invoice-date">Data di scadenza</label>
-            <InputDate id="invoice-date" @bind-Value="form.DueDate" required aria-describedby="date-errors" />
+            <InputDate id="invoice-date" data-lpignore="true" @bind-Value="form.DueDate" required aria-describedby="date-errors" />
             <div id="date-errors"><ValidationMessage For="() => form.DueDate" /><FieldErrors Field="dueDate" Errors="Error?.Errors" /></div>
         </div>
         <div class="actions"><button type="submit" class="primary" disabled="@Busy">Registra fattura</button><a href="app/fatture">Annulla</a></div>

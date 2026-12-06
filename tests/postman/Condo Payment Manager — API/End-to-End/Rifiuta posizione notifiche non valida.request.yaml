@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/notifications?offset=-1"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Posizione di pagina non valida", () => {
+          pm.response.to.have.status(400);
+          pm.expect(pm.response.headers.get("Content-Type")).to.include("application/problem+json");
+          pm.expect(pm.response.json().status).to.equal(400);
+      });
+    language: text/javascript
+order: 12000

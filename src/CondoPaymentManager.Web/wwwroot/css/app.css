@@ -108,3 +108,30 @@ summary { cursor: pointer; }
     .details, .invoice-form { grid-template-columns: minmax(0, 1fr); }
     .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.notification-list { list-style: none; padding: 0; }
+.notification-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .8rem 1rem;
+    margin: .75rem 0;
+    border: 1px solid var(--edge);
+    border-inline-start: .25rem solid var(--accent);
+    border-radius: .5rem;
+    background: #fff;
+}
+.notice-attention { border-inline-start-color: #b45309; }
+.notification-count { margin-inline-start: .35rem; }
+.notification-unread {
+    display: inline-block;
+    margin-inline-start: .4rem;
+    padding: .08rem .45rem;
+    border-radius: .4rem;
+    background: #e1efed;
+    color: #23564e;
+    font-size: .75rem;
+    font-weight: 700;
+}
+.notification-list a + a { margin-inline-start: .85rem; }
