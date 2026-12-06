@@ -18,7 +18,9 @@ M7.1 — Quality & Security Review completata con approvazione del responsabile 
 
 M7.2 — Containerization completata con approvazione del responsabile tecnico il 6 dicembre 2026.
 
-M7.3 — CI/CD & Delivery approvata il 6 dicembre 2026. La verifica del workflow aggiornato su GitHub Actions accompagna la revisione della PR.
+M7.3 — CI/CD & Delivery completata. I workflow sono passati sulla PR #11 e su `main`. Il ruleset Protect main richiede la build documentale e il job applicativo.
+
+M7.4 — Final Documentation & Demo approvata il 6 dicembre 2026. La PR include il collaudo Compose, la traccia dimostrativa, le schermate e la bozza delle note di release.
 
 ## Regole
 Una milestone alla volta, diff piccolo, test e revisione prima del commit. Le stime sono orientative: ridurre funzionalità anziché sacrificare correttezza finanziaria. Se il tempo è limitato, priorità al percorso di successo e al test di duplicazione.

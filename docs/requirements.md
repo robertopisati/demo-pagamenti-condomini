@@ -1,6 +1,6 @@
 # Requisiti
 
-I requisiti derivano dallo scenario dell'[analisi funzionale](business-analysis.md) e dal [workflow](payment-workflow.md). Gli identificativi F e NF distinguono rispettivamente requisiti funzionali e non funzionali e permettono di collegarli ai test. Tutti rappresentano obiettivi da verificare, non funzionalità già implementate.
+I requisiti derivano dallo scenario dell’analisi funzionale e dal workflow dei pagamenti. Gli identificativi F e NF collegano rispettivamente i requisiti funzionali e non funzionali ai criteri di verifica. [Analisi funzionale](business-analysis.md) · [Workflow](payment-workflow.md)
 
 ## Requisiti funzionali
 

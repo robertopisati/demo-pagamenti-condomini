@@ -9,7 +9,7 @@
 
 ## Introduzione e obiettivi
 
-Il progetto esplora il flusso che va dalla registrazione di una fattura all'esito di un pagamento. La dimostrazione prevista usa un portale web responsive e un processo avviabile da terminale. L'obiettivo è mostrare come distinguere approvazione, esecuzione ed esito del pagamento, prevenire movimenti duplicati e conservare uno storico consultabile.
+Il progetto esplora il flusso che va dalla registrazione di una fattura all’esito di un pagamento. Il portale responsive e il Worker CLI permettono di osservare approvazione, esecuzione, prevenzione dei duplicati e storico delle transizioni.
 
 ## Funzionalità
 
@@ -36,6 +36,8 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 ## Stato del progetto
 
 Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management, il Worker CLI per il Payment Processing simulato e il portale web con notifiche in tempo reale.
+
+La [traccia operativa](notes/demo.md) accompagna una prova da 10–15 minuti con due sessioni e Docker Compose.
 
 ## Avvio dimostrativo con Docker Compose
 
@@ -188,7 +190,7 @@ Remove-Variable authHeaders, login
 
 La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details. Un token assente o non valido restituisce `401`, mentre un’identità autenticata senza il permesso richiesto riceve `403`. Il login è limitato a dieci richieste al minuto per IP, oltre le quali restituisce `429`. Dopo cinque password errate l’account resta bloccato per cinque minuti.
 
-Per verificare le nove operazioni REST con Postman v12, apri la suite YAML v3 e seleziona l’ambiente `Local`. Le istruzioni per la configurazione e il Runner sono nella [guida Postman](tests/postman/README.md).
+Per verificare le operazioni REST con Postman v12, apri la suite YAML v3 e seleziona l’ambiente `Local`. Le istruzioni per la configurazione e il Runner sono nella [guida Postman](tests/postman/README.md).
 
 ### Worker CLI
 
