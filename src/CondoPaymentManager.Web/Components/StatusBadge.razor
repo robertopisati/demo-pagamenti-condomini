@@ -1,0 +1,5 @@
+<span class="status status-@Status.ToLowerInvariant()">@Display.Status(Status)</span>
+
+@code {
+    [Parameter, EditorRequired] public string Status { get; set; } = "";
+}

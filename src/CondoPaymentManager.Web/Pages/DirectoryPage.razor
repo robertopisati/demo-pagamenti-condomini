@@ -1,0 +1,47 @@
+@page "/app/condomini"
+@page "/app/fornitori"
+@attribute [Authorize]
+@inherits ApiPage
+@inject NavigationManager Navigation
+
+<PageTitle>@Title · Condo Payment Manager</PageTitle>
+<header class="page-header"><div><h1>@Title</h1><p>Consulta le anagrafiche disponibili.</p></div></header>
+<LoadState Busy="Busy" Error="@Error?.Message" />
+@if (items is not null)
+{
+    <label class="filter">Cerca per nome <input type="search" @bind="search" @bind:event="oninput" /></label>
+    var results = items.Where(item => item.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+    if (results.Length == 0)
+    {
+        <p class="panel empty">Nessun risultato.</p>
+    }
+    else
+    {
+        <ul class="panel directory">
+            @foreach (var item in results)
+            {
+                <li><strong>@item.Name</strong>@if (item.Code is not null) { <span>Codice @item.Code</span> }</li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private (string Name, string? Code)[]? items;
+    private string search = "";
+    private bool suppliers;
+    private string Title => suppliers ? "Fornitori" : "Condomini";
+
+    protected override Task OnParametersSetAsync()
+    {
+        suppliers = Navigation.ToBaseRelativePath(Navigation.Uri).TrimEnd('/').Equals("app/fornitori", StringComparison.OrdinalIgnoreCase);
+        items = null;
+        search = "";
+        return RunAsync(async () =>
+        {
+            items = suppliers
+                ? (await Api.SuppliersAsync()).Select(item => (item.Name, (string?)item.ExternalCode)).ToArray()
+                : (await Api.CondosAsync()).Select(item => (item.Name, (string?)null)).ToArray();
+        });
+    }
+}

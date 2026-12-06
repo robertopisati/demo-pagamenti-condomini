@@ -1,0 +1,79 @@
+@page "/app/pagamenti/{Id:guid}"
+@attribute [Authorize]
+@inherits ApiPage
+
+<PageTitle>Dettaglio disposizione · Condo Payment Manager</PageTitle>
+<a class="back" href="app/pagamenti">← Pagamenti</a>
+<header class="page-header">
+    <div><h1>Disposizione di pagamento</h1></div>
+    <button disabled="@Busy" @onclick="RefreshAsync">Aggiorna</button>
+</header>
+<LoadState Busy="Busy" Error="@Error?.Message" />
+@if (payment is not null)
+{
+    @if (payment.Status == "Unknown")
+    {
+        <p class="notice uncertain" role="status"><strong>Esito incerto.</strong> In attesa di verifica presso il provider simulato. Aggiorna la pagina dopo la riconciliazione.</p>
+    }
+    <dl class="panel details">
+        <div><dt>Fattura</dt><dd><a href="@($"app/fatture/{payment.InvoiceId}")">@invoiceNumber</a></dd></div>
+        <div><dt>Stato</dt><dd><StatusBadge Status="@payment.Status" /></dd></div>
+        <div><dt>Importo</dt><dd>@Display.Money(payment.Amount)</dd></div>
+        <div><dt>Programmato per</dt><dd>@Display.Time(payment.ScheduledAt)</dd></div>
+        <div><dt>Ultimo aggiornamento</dt><dd>@Display.Time(payment.UpdatedAt)</dd></div>
+        <div><dt>Riferimento del provider</dt><dd>@(payment.ProviderReference ?? "Non disponibile")</dd></div>
+        <div><dt>Identificativo disposizione</dt><dd>@payment.Id</dd></div>
+    </dl>
+    <h2>Storico degli eventi</h2>
+    @if (history.Length == 0)
+    {
+        <p class="panel empty">Nessun evento registrato.</p>
+    }
+    else
+    {
+        <ol class="panel timeline">
+            @foreach (var item in history)
+            {
+                <li>
+                    <time datetime="@item.CreatedAt.ToString("O")">@Display.Time(item.CreatedAt)</time>
+                    <strong>@Display.Event(item)</strong>
+                    <div class="transition">
+                        @if (item.PreviousStatus is not null)
+                        {
+                            <StatusBadge Status="@item.PreviousStatus" /><span aria-hidden="true">→</span>
+                        }
+                        <StatusBadge Status="@item.NewStatus" />
+                    </div>
+                    <details><summary>Dettagli evento</summary>
+                        <dl><dt>Correlazione</dt><dd>@item.CorrelationId</dd>
+                        @if (item.ActorUserId is not null) { <dt>Utente</dt><dd>@item.ActorUserId</dd> }</dl>
+                    </details>
+                </li>
+            }
+        </ol>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private PaymentItem? payment;
+    private PaymentHistoryItem[] history = [];
+    private string invoiceNumber = "";
+
+    protected override Task OnParametersSetAsync()
+    {
+        payment = null;
+        return RefreshAsync();
+    }
+
+    private Task RefreshAsync() => RunAsync(async () =>
+    {
+        var current = await Api.PaymentAsync(Id);
+        var invoiceTask = Api.InvoiceAsync(current.InvoiceId);
+        var historyTask = Api.HistoryAsync(current.Id);
+        await Task.WhenAll(invoiceTask, historyTask);
+        invoiceNumber = (await invoiceTask).InvoiceNumber;
+        history = (await historyTask).OrderByDescending(item => item.CreatedAt).ToArray();
+        payment = current;
+    });
+}

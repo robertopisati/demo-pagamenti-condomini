@@ -1,5 +1,19 @@
 # Passaggio di consegne
 
+## M5 — Frontend — 2026-12-06
+
+- 2026-12-06. In `App.razor` il focus automatico del router esclude il titolo del modulo di accesso. I controlli mantengono l’indicatore visibile durante la navigazione da tastiera. Build Release riuscita con l’avviso NuGet `NU1900` e zero errori. `git diff --check` superato.
+- Il confronto in Chrome ha riprodotto il focus sul titolo con la precedente istanza Debug. La nuova build Release ha aperto `/app` e `/app/accedi` senza focus sul titolo. Il tasto Tab ha portato il focus visibile sul campo **Nome utente**.
+- Chiusura approvata dal responsabile tecnico il 6 dicembre 2026. Implementazione e chiusura confluiscono nella stessa Pull Request da `feature/m5-frontend`, creato da `origin/main` a `2c18081` dopo l’integrazione di M4. La prossima milestone è M6. Il merge richiede approvazione esplicita.
+- Aggiunto `src/CondoPaymentManager.Web` alla solution. L’API serve il client e le rotte `/app` sullo stesso origin HTTPS. Il client riusa le API di M3 e M3bis tramite DTO locali e componenti Blazor senza librerie UI esterne. Dashboard, anagrafiche, registrazione, conferma di approvazione, dettaglio e storico dei pagamenti sono consultabili in italiano. Il router e l’aggiornamento esplicito mantengono distinti gli accessi delle due sessioni. I contratti REST restano compatibili con la suite Postman esistente.
+- Il JWT resta in memoria per scheda. Logout, ricaricamento e scadenza richiedono un nuovo accesso. Il servizio REST gestisce Bearer e Problem Details, incluso il feedback distinto per `401`, `403` e gli errori di validazione. Lo stato incerto evidenzia l’attesa di riconciliazione.
+- Aggiornati `README.md`, `docs/index.md`, `docs/architecture.md` e `notes/demo.md`. Il README include la configurazione LAN con certificato attendibile e accesso limitato alla rete di prova. Il collaudo su telefono fisico richiede un dispositivo sulla rete locale.
+- Eseguiti `dotnet restore --force-evaluate`, `dotnet build -c Release --no-restore` e `dotnet test -c Release --no-build --no-restore` con SQL Server locale. Superati **45 test su 45**. La build ha riportato `NU1900` durante il recupero dei dati di vulnerabilità da NuGet e zero errori di compilazione.
+- La prima pubblicazione locale ha lasciato il segnaposto del fingerprint nel riferimento allo script iniziale. Il client usa il bootstrap WebAssembly con nome stabile per l’hosting tramite API. L’output di `dotnet publish` contiene lo script e l’HTML allineati.
+- Collaudo Chrome con Kestrel HTTPS, database sintetico isolato e Worker CLI Release, ripetuto dall’output pubblicato. Verificati accesso valido e non valido, logout, navigazione protetta, consultazione di entrambe le anagrafiche, validazione dell’importo, risposta API di fattura duplicata e due approvazioni della stessa fattura con una sola disposizione. Verificati autorizzazione, successo, rifiuto, esito incerto e riconciliazione consultabili dalle due sessioni. Verificate le viewport da 320, 390, 768 e 1440 px. Screenshot in `artifacts/m5-desktop-panoramica.png`, `artifacts/m5-desktop-pagamenti.png`, `artifacts/m5-mobile-approvazione.png` e `artifacts/m5-mobile-esito-incerto.png`.
+- Un controllo mirato con l’orologio virtuale di Chrome ha verificato la scadenza lato client, il nuovo accesso e la perdita della sessione con un ricaricamento completo. Le risposte `401` e `403` lato server sono coperte dai test di integrazione.
+- `zensical build --clean --strict` e `git diff --check` superati. Il database sintetico `CondoPaymentManager_M5_Verification` conserva i dati del collaudo locale.
+
 ## M4 — Payment Engine — 2026-12-05
 
 - Chiusura approvata dal responsabile tecnico sul branch `feature/m4-payment-engine`, creato da `main` allineato al remoto a `40333a9`. M4 è completata in `ROADMAP.md`. La prossima milestone è M5 — Frontend.

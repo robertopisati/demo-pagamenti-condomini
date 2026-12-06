@@ -1,0 +1,84 @@
+@page "/app/fatture/{Id:guid}"
+@attribute [Authorize]
+@inherits ApiPage
+
+<PageTitle>Dettaglio fattura · Condo Payment Manager</PageTitle>
+<a class="back" href="app/fatture">← Fatture</a>
+<header class="page-header"><div><h1>@(invoice is null ? "Dettaglio fattura" : $"Fattura {invoice.InvoiceNumber}")</h1></div>
+    <button disabled="@Busy" @onclick="RefreshAsync">Aggiorna</button>
+</header>
+<LoadState Busy="Busy" Error="@Error?.Message" />
+@if (Registered && invoice is not null)
+{
+    <p role="status" class="notice">Fattura registrata.</p>
+}
+@if (invoice is not null)
+{
+    <dl class="panel details">
+        <div><dt>Condominio</dt><dd>@condo</dd></div>
+        <div><dt>Fornitore</dt><dd>@supplier</dd></div>
+        <div><dt>Importo</dt><dd>@Display.Money(invoice.Amount)</dd></div>
+        <div><dt>Scadenza</dt><dd>@Display.Date(invoice.DueDate)</dd></div>
+        <div><dt>Registrata il</dt><dd>@Display.Time(invoice.CreatedAt)</dd></div>
+    </dl>
+    <section class="panel payment-section" aria-labelledby="invoice-payment">
+        <h2 id="invoice-payment">Disposizione di pagamento</h2>
+        @if (payment is not null)
+        {
+            <StatusBadge Status="@payment.Status" />
+            <a href="@($"app/pagamenti/{payment.Id}")">Consulta disposizione</a>
+        }
+        else if (confirming)
+        {
+            <p>Confermi l’approvazione di @Display.Money(invoice.Amount) per @supplier? L’approvazione autorizza la disposizione.</p>
+            <div class="actions">
+                <button class="primary" disabled="@Busy" @onclick="ApproveAsync">Conferma approvazione</button>
+                <button disabled="@Busy" @onclick="() => confirming = false">Annulla</button>
+            </div>
+        }
+        else
+        {
+            <span class="status">Da approvare</span>
+            <button class="primary" disabled="@Busy" @onclick="() => confirming = true">Approva fattura</button>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "registrata")] public bool Registered { get; set; }
+    private InvoiceItem? invoice;
+    private PaymentItem? payment;
+    private string condo = "";
+    private string supplier = "";
+    private bool confirming;
+
+    protected override Task OnParametersSetAsync()
+    {
+        invoice = null;
+        payment = null;
+        confirming = false;
+        return RefreshAsync();
+    }
+
+    private Task RefreshAsync() => RunAsync(async () =>
+    {
+        var id = Id;
+        var invoiceTask = Api.InvoiceAsync(id);
+        var condoTask = Api.CondosAsync();
+        var supplierTask = Api.SuppliersAsync();
+        await Task.WhenAll(invoiceTask, condoTask, supplierTask);
+        var current = await invoiceTask;
+        var currentPayment = (await Api.PaymentsAsync()).SingleOrDefault(item => item.InvoiceId == id);
+        condo = (await condoTask).FirstOrDefault(item => item.Id == current.CondoId)?.Name ?? "—";
+        supplier = (await supplierTask).FirstOrDefault(item => item.Id == current.SupplierId)?.Name ?? "—";
+        payment = currentPayment;
+        invoice = current;
+    });
+
+    private Task ApproveAsync() => RunAsync(async () =>
+    {
+        payment = await Api.ApproveAsync(Id);
+        confirming = false;
+    });
+}

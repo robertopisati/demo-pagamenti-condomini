@@ -1,0 +1,41 @@
+@page "/app"
+@attribute [Authorize]
+@inherits ApiPage
+
+<PageTitle>Panoramica · Condo Payment Manager</PageTitle>
+<header class="page-header">
+    <div><h1>Panoramica</h1><p>Situazione delle fatture e delle disposizioni di pagamento.</p></div>
+    <button disabled="@Busy" @onclick="RefreshAsync">Aggiorna</button>
+</header>
+<LoadState Busy="Busy" Error="@Error?.Message" />
+@if (payments is not null)
+{
+    <div class="metrics">
+        <a class="metric panel" href="app/fatture?daApprovare=true"><span>Fatture da approvare</span><strong>@pending</strong></a>
+        @foreach (var status in Display.PaymentStatuses)
+        {
+            <a class="metric panel" href="@($"app/pagamenti?stato={status}")">
+                <StatusBadge Status="@status" />
+                <strong>@payments.Count(item => item.Status == status)</strong>
+            </a>
+        }
+    </div>
+}
+<a class="primary button" href="app/fatture/nuova">Registra fattura</a>
+
+@code {
+    private PaymentItem[]? payments;
+    private int pending;
+
+    protected override Task OnInitializedAsync() => RefreshAsync();
+
+    private Task RefreshAsync() => RunAsync(async () =>
+    {
+        var invoicesTask = Api.InvoicesAsync();
+        var paymentsTask = Api.PaymentsAsync();
+        await Task.WhenAll(invoicesTask, paymentsTask);
+        payments = await paymentsTask;
+        var approved = payments.Select(item => item.InvoiceId).ToHashSet();
+        pending = (await invoicesTask).Count(item => !approved.Contains(item.Id));
+    });
+}

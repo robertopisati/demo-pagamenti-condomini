@@ -1,0 +1,95 @@
+@page "/app/fatture/nuova"
+@attribute [Authorize]
+@inherits ApiPage
+@inject NavigationManager Navigation
+
+<PageTitle>Registra fattura · Condo Payment Manager</PageTitle>
+<a class="back" href="app/fatture">← Fatture</a>
+<header class="page-header"><div><h1>Registra fattura</h1><p>Tutti i campi sono obbligatori.</p></div></header>
+<LoadState Busy="Busy" Error="@(Error?.Errors is null ? Error?.Message : "Controlla i dati indicati.")" />
+@if (condos is { Length: > 0 } && suppliers is { Length: > 0 })
+{
+    <EditForm class="panel invoice-form" Model="form" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <div>
+            <label for="condo">Condominio</label>
+            <InputSelect id="condo" @bind-Value="form.CondoId" required aria-describedby="condo-errors">
+                <option value="">Seleziona un condominio</option>
+                @foreach (var item in condos) { <option value="@item.Id">@item.Name</option> }
+            </InputSelect>
+            <div id="condo-errors"><ValidationMessage For="() => form.CondoId" /><FieldErrors Field="condoId" Errors="Error?.Errors" /></div>
+        </div>
+        <div>
+            <label for="supplier">Fornitore</label>
+            <InputSelect id="supplier" @bind-Value="form.SupplierId" required aria-describedby="supplier-errors">
+                <option value="">Seleziona un fornitore</option>
+                @foreach (var item in suppliers) { <option value="@item.Id">@item.Name</option> }
+            </InputSelect>
+            <div id="supplier-errors"><ValidationMessage For="() => form.SupplierId" /><FieldErrors Field="supplierId" Errors="Error?.Errors" /></div>
+        </div>
+        <div>
+            <label for="invoice-number">Numero fattura</label>
+            <InputText id="invoice-number" @bind-Value="form.Number" required aria-describedby="number-errors" />
+            <div id="number-errors"><ValidationMessage For="() => form.Number" /><FieldErrors Field="invoiceNumber" Errors="Error?.Errors" /></div>
+        </div>
+        <div>
+            <label for="invoice-amount">Importo in EUR</label>
+            <InputText id="invoice-amount" @bind-Value="form.Amount" inputmode="decimal" required aria-describedby="amount-errors" />
+            <div id="amount-errors"><FieldErrors Field="amount" Errors="Error?.Errors" />@if (amountInvalid) { <p class="validation-message" role="alert">Inserisci un importo positivo con al massimo due decimali.</p> }</div>
+        </div>
+        <div>
+            <label for="invoice-date">Data di scadenza</label>
+            <InputDate id="invoice-date" @bind-Value="form.DueDate" required aria-describedby="date-errors" />
+            <div id="date-errors"><ValidationMessage For="() => form.DueDate" /><FieldErrors Field="dueDate" Errors="Error?.Errors" /></div>
+        </div>
+        <div class="actions"><button type="submit" class="primary" disabled="@Busy">Registra fattura</button><a href="app/fatture">Annulla</a></div>
+    </EditForm>
+}
+else if (!Busy && Error is null)
+{
+    <p class="panel empty">Per registrare una fattura servono almeno un condominio e un fornitore.</p>
+}
+
+@code {
+    private readonly InvoiceForm form = new();
+    private CondoItem[]? condos;
+    private SupplierItem[]? suppliers;
+    private bool amountInvalid;
+
+    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    {
+        var condoTask = Api.CondosAsync();
+        var supplierTask = Api.SuppliersAsync();
+        await Task.WhenAll(condoTask, supplierTask);
+        condos = await condoTask;
+        suppliers = await supplierTask;
+    });
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        var text = form.Amount.Trim().Replace(',', '.');
+        amountInvalid = !decimal.TryParse(text, System.Globalization.NumberStyles.AllowDecimalPoint,
+            System.Globalization.CultureInfo.InvariantCulture, out var amount) || amount <= 0 || decimal.Round(amount, 2) != amount;
+        if (amountInvalid)
+        {
+            return;
+        }
+
+        var invoice = await Api.RegisterAsync(new NewInvoice(form.CondoId!.Value, form.SupplierId!.Value,
+            form.Number, amount, form.DueDate!.Value));
+        Navigation.NavigateTo($"app/fatture/{invoice.Id}?registrata=true", replace: true);
+    });
+
+    private sealed class InvoiceForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Seleziona un condominio.")]
+        public Guid? CondoId { get; set; }
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Seleziona un fornitore.")]
+        public Guid? SupplierId { get; set; }
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Inserisci il numero della fattura.")]
+        public string Number { get; set; } = "";
+        public string Amount { get; set; } = "";
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Indica la data di scadenza.")]
+        public DateOnly? DueDate { get; set; }
+    }
+}

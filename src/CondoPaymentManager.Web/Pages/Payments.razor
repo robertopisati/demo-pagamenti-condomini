@@ -1,0 +1,61 @@
+@page "/app/pagamenti"
+@attribute [Authorize]
+@inherits ApiPage
+
+<PageTitle>Pagamenti · Condo Payment Manager</PageTitle>
+<header class="page-header">
+    <div><h1>Pagamenti</h1><p>Consulta lo stato delle disposizioni di pagamento.</p></div>
+    <button disabled="@Busy" @onclick="RefreshAsync">Aggiorna</button>
+</header>
+<LoadState Busy="Busy" Error="@Error?.Message" />
+@if (payments is not null)
+{
+    <label class="filter">Stato
+        <select @bind="SelectedStatus">
+            <option value="">Tutti gli stati</option>
+            @foreach (var status in Display.PaymentStatuses) { <option value="@status">@Display.Status(status)</option> }
+        </select>
+    </label>
+    var visible = payments.Where(item => string.IsNullOrEmpty(SelectedStatus) || item.Status == SelectedStatus).ToArray();
+    if (visible.Length == 0)
+    {
+        <p class="panel empty">Nessuna disposizione da mostrare.</p>
+    }
+    else
+    {
+        <div class="panel table-wrap">
+            <table class="responsive">
+                <thead><tr><th scope="col">Fattura</th><th scope="col">Stato</th><th scope="col">Importo</th><th scope="col">Programmato per</th><th scope="col">Ultimo aggiornamento</th></tr></thead>
+                <tbody>
+                    @foreach (var item in visible)
+                    {
+                        <tr>
+                            <th scope="row"><a href="@($"app/pagamenti/{item.Id}")">@invoices.GetValueOrDefault(item.InvoiceId, item.InvoiceId.ToString())</a></th>
+                            <td data-label="Stato"><StatusBadge Status="@item.Status" /></td>
+                            <td data-label="Importo">@Display.Money(item.Amount)</td>
+                            <td data-label="Programmato per">@Display.Time(item.ScheduledAt)</td>
+                            <td data-label="Ultimo aggiornamento">@Display.Time(item.UpdatedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "stato")] public string? SelectedStatus { get; set; }
+    private PaymentItem[]? payments;
+    private Dictionary<Guid, string> invoices = [];
+
+    protected override Task OnInitializedAsync() => RefreshAsync();
+
+    private Task RefreshAsync() => RunAsync(async () =>
+    {
+        var invoiceTask = Api.InvoicesAsync();
+        var paymentTask = Api.PaymentsAsync();
+        await Task.WhenAll(invoiceTask, paymentTask);
+        invoices = (await invoiceTask).ToDictionary(item => item.Id, item => item.InvoiceNumber);
+        payments = await paymentTask;
+    });
+}
