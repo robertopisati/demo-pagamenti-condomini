@@ -12,7 +12,9 @@ Piano di lavoro interno per il solo esercizio dimostrativo; non è una roadmap d
 | M4 — Payment Engine | Completata | CLI processa job, mock persistente, timeout e riconciliazione, doppia esecuzione senza duplicati; test concorrenti |
 | M5 — Frontend | Completata | Login nelle due viewport, JWT in memoria, nuovo accesso alla scadenza, liste, inserimento fattura web e approvazione mobile via REST |
 | M6 — Notifications | Completata | Hub autenticato, aggiornamento desktop e mobile, lettura condivisa per utente, chiusura alla scadenza del JWT, riconnessione, recupero REST e deduplica |
-| M7 — Quality & Delivery | Da fare | Build/test CI, avvio riproducibile, reset demo, revisione sicurezza e pubblicazione autorizzata |
+| M7 — Quality & Delivery | In corso | Build/test CI, avvio riproducibile, reset demo, revisione sicurezza e pubblicazione autorizzata |
+
+M7.1 — Quality & Security Review completata con approvazione del responsabile tecnico il 6 dicembre 2026.
 
 ## Regole
 Una milestone alla volta, diff piccolo, test e revisione prima del commit. Le stime sono orientative: ridurre funzionalità anziché sacrificare correttezza finanziaria. Se il tempo è limitato, priorità al percorso di successo e al test di duplicazione.

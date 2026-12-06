@@ -229,3 +229,7 @@ Apri <http://localhost:8000>. Per compilare la documentazione, esegui `.\.venv\S
 ## Limitazioni del PoC
 
 Il perimetro dimostrativo prevede un amministratore, dati sintetici e una disposizione integrale in euro per fattura. Sono escluse integrazioni bancarie, movimentazioni reali, pagamenti parziali e contabilità completa. Il PoC è destinato a un ambiente locale e non è idoneo all'uso in produzione.
+
+## Licenza
+
+Il codice originale del progetto è distribuito con [licenza MIT](LICENSE). Dipendenze, runtime e asset di terze parti mantengono le rispettive licenze e attribuzioni. Docker Compose scarica l’immagine ufficiale di SQL Server. La sua edizione Standard Developer è concessa per sviluppo e test secondo le condizioni del fornitore.

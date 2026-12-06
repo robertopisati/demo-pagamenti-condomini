@@ -115,7 +115,7 @@ Solution: `CondoPaymentManager.sln` (o formato `.slnx` se scelto esplicitamente)
 | GET | /api/payments/{id} | Dettaglio disposizione e stato |
 | GET | /api/payments/{id}/events | Storico |
 
-L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e pubblica il contratto in `/openapi/v1.json`. Una richiesta concorrente di approvazione che perde la gara sul vincolo univoco della fattura legge la disposizione esistente dopo il rollback e ne restituisce lo stato corrente. `GET /api/notifications` consulta le notifiche del soggetto autenticato, dalla più recente, in pagine da 50 elementi con parametro `offset` e campo `nextOffset`.
+L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e pubblica il contratto in `/openapi/v1.json`. Una richiesta concorrente di approvazione che perde la gara sul vincolo univoco della fattura legge la disposizione esistente dopo il rollback e ne restituisce lo stato corrente. `GET /api/notifications` consulta le notifiche del soggetto autenticato, dalla più recente, in pagine da 50 elementi. Il portale usa `nextCursor` come parametro `after` per proseguire dalla notifica che chiude la pagina. Nuovi inserimenti in testa non spostano quel confine. Al rientro il portale rilegge dalla prima pagina e raggiunge l’ultimo elemento già caricato. I client esistenti possono continuare a usare `offset` e `nextOffset`.
 
 Ogni elemento dello storico include `readAt`. La risposta include `unreadCount` per l’intero account. `PUT /api/notifications/{id}/read` registra la prima lettura del destinatario autenticato e restituisce lo stesso timestamp alle richieste ripetute. L’API restituisce HTTP 404 quando la notifica è assente o appartiene a un altro utente.
 

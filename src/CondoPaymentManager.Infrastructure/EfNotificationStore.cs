@@ -5,10 +5,24 @@ namespace CondoPaymentManager.Infrastructure;
 
 public sealed class EfNotificationStore(PaymentDbContext db) : INotificationStore
 {
-    public Task<NotificationItem[]> ListAsync(Guid userId, int offset, int limit, CancellationToken cancellationToken) =>
-        Project(db.Notifications.Where(n => n.UserId == userId)
-            .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id).Skip(offset).Take(limit))
-            .ToArrayAsync(cancellationToken);
+    public Task<NotificationItem[]> ListAsync(Guid userId, int offset, int limit, CancellationToken cancellationToken,
+        Guid? after = null)
+    {
+        var notices = db.Notifications.Where(n => n.UserId == userId);
+        if (after is Guid cursor)
+        {
+            // Compare both sort keys in SQL Server, including its ordering of uniqueidentifier.
+            notices = from notice in notices
+                      from anchor in db.Notifications
+                      where anchor.UserId == userId && anchor.Id == cursor &&
+                            (notice.CreatedAt < anchor.CreatedAt ||
+                             (notice.CreatedAt == anchor.CreatedAt && notice.Id.CompareTo(anchor.Id) < 0))
+                      select notice;
+        }
+
+        return Project(notices.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)
+            .Skip(offset).Take(limit)).ToArrayAsync(cancellationToken);
+    }
 
     public Task<NotificationItem[]> PendingAsync(int limit, CancellationToken cancellationToken) =>
         Project(db.Notifications.Where(n => n.DispatchedAt == null)

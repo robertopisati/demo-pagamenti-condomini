@@ -4,7 +4,7 @@
 @inject LiveNotifications Notifications
 @implements IDisposable
 
-<a class="skip" href="#main">Salta al contenuto</a>
+<button type="button" class="skip" @onclick="FocusMainAsync">Salta al contenuto</button>
 <div class="shell">
     <aside class="sidebar">
         <a class="brand" href="app"><span class="brand-mark" aria-hidden="true">CP</span><span>Condo Payment <br />Manager</span></a>
@@ -29,7 +29,7 @@
             </div>
         </AuthorizeView>
     </aside>
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" @ref="main">
         <AuthorizeView>
             @if (Notifications.ReadError is { } readError)
             {
@@ -48,6 +48,10 @@
 </div>
 
 @code {
+    private ElementReference main;
+
+    private async Task FocusMainAsync() => await main.FocusAsync();
+
     protected override void OnInitialized()
     {
         Notifications.Changed += OnNotificationsChanged;

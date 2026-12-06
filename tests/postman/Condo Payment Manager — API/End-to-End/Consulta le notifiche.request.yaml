@@ -22,6 +22,7 @@ scripts:
           pm.environment.set("notificationId", approval[0].id);
           pm.expect(Number.isNaN(Date.parse(approval[0].createdAt))).to.equal(false);
           pm.expect(page.nextOffset).to.equal(page.nextOffset === null ? null : 50);
+          pm.expect(page.nextCursor).to.equal(page.nextOffset === null ? null : page.items[49].id);
       });
     language: text/javascript
 order: 11000

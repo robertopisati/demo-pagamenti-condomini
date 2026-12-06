@@ -6,7 +6,7 @@ hide:
 
 **PoC di architettura, documentazione e codice per una piattaforma di gestione pagamenti e notifiche.**
 
-Questo progetto raccoglie alcune idee maturate durante la preparazione a un colloquio per un ruolo di responsabilità tecnologica. Ho immaginato un possibile scenario di gestione dei pagamenti condominiali e ne ho sviluppato una rappresentazione funzionale e architetturale, accompagnata da una piccola implementazione dimostrativa prevista per rendere concrete le scelte descritte.
+Il progetto parte da uno scenario di gestione dei pagamenti condominiali e ne sviluppa l’analisi funzionale, l’architettura e un’implementazione dimostrativa.
 
 L'iniziativa non ha la pretesa di costituire una proposta di implementazione per un prodotto reale, né di rappresentare una soluzione migliore o peggiore rispetto a piattaforme già esistenti, delle quali non conosco l'architettura, i vincoli o lo stato di sviluppo. Le ipotesi sono formulate esclusivamente per delimitare un esercizio indipendente.
 
