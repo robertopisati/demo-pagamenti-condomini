@@ -75,12 +75,23 @@ Le dipendenze native `Microsoft.Data.SqlClient.SNI.runtime` e `Microsoft.Identit
 
 La build pubblica Zensical include `assets/javascripts/LICENSE` con le attribuzioni del bundle, comprese le licenze MIT, Apache-2.0 e W3C. Conservare il file nell’artefatto Pages. Le dipendenze Python sono strumenti di build. `pathspec` usa MPL-2.0 e resta nell’ambiente del generatore.
 
-## Bozza delle note per `v1.0.0-poc`
+## Note di release
 
-La prima release del PoC consente di registrare una fattura, approvarla da una seconda sessione, elaborarla con il Worker CLI e seguirne l’esito dal portale. Il provider simulato registra transazioni persistenti e permette di dimostrare successo, rifiuto, esito incerto e riconciliazione. Le notifiche aggiornano le due sessioni e restano consultabili dopo una disconnessione o un riavvio.
+### Condo Payment Manager — v1.0.0-poc
 
-- **Avvio** — Docker Compose compila dai sorgenti le immagini web e Worker e prepara SQL Server Standard Developer. La guida descrive credenziali locali, HTTPS, migrazioni, seed e persistenza. [Istruzioni](../README.md#avvio-dimostrativo-con-docker-compose)
-- **Verifiche** — La CI esegue build Release, audit NuGet, test su SQL Server reale, build delle immagini e collaudo di avvio e pagamento. La documentazione viene compilata in modalità strict. [Requisiti](../docs/requirements.md) · [Traccia demo](demo.md)
-- **Perimetro** — Uso locale, credenziali demo, dati sintetici, una sola istanza API e movimenti simulati. Il codice originale è MIT. Dipendenze e immagini di base conservano condizioni e licenze proprie. [Limitazioni](../docs/index.md#perimetro-e-limitazioni) · [Licenza](../LICENSE)
+**Pre-release dimostrativa, non destinata all’uso in produzione.** Condo Payment Manager è un proof of concept per la gestione dei pagamenti condominiali. Mostra il percorso dalla registrazione della fattura all’esito del pagamento simulato, con aggiornamenti in tempo reale su due sessioni del portale.
 
-Prima di pubblicare, verificare i controlli del commit integrato in `main`, la documentazione Pages e le istruzioni da un progetto Compose con volume nuovo. Il tag e la GitHub Release richiedono l’approvazione sul commit verificato.
+- **Funzionalità.** Il portale responsive consente di consultare condomini e fornitori, registrare e approvare fatture e consultare disposizioni, storico e notifiche. Il Worker CLI elabora le disposizioni autorizzate e dovute.
+- **Stack e architettura.** C# e .NET 10 LTS, ASP.NET Core Web API, Blazor WebAssembly, EF Core e SQL Server 2025 Standard Developer. Il monolite modulare separa presentazione, logica applicativa, dominio e persistenza. API e Worker condividono la logica applicativa e il database.
+- **Affidabilità del Payment Engine.** Approvazione atomica, chiavi di idempotenza, vincoli SQL e presa in carico concorrente dei job proteggono da disposizioni e movimenti simulati duplicati. Il provider persistente riproduce successo, rifiuto ed esito incerto. Dopo un timeout, la riconciliazione verifica l’esito presso il provider simulato prima di qualsiasi nuovo invio.
+- **Autenticazione e notifiche.** L’accesso HTTPS usa ASP.NET Core Identity e JWT a breve scadenza. SignalR aggiorna le sessioni connesse. Le notifiche e lo stato di lettura persistono in SQL Server e sono recuperabili via REST dopo la riconnessione.
+- **Avvio con Docker Compose.** Lo script `scripts/Initialize-Demo.ps1` prepara le credenziali locali e il certificato HTTPS. Compose compila le immagini dai sorgenti, applica le migrazioni e avvia il portale con dati iniziali sintetici. Il Worker parte su richiesta. [Istruzioni di avvio](https://github.com/robertopisati/demo-pagamenti-condomini#avvio-dimostrativo-con-docker-compose) · [Documentazione GitHub Pages](https://robertopisati.github.io/demo-pagamenti-condomini/)
+- **Verifiche.** Build Release, audit NuGet, 55 test automatici su SQL Server, collaudo di distribuzione Compose e build documentale strict. Il collaudo dimostrativo ha incluso due sessioni browser, riconciliazione, riavvio e persistenza. La suite Postman ha completato 51 richieste e 91 asserzioni senza errori.
+- **Perimetro.** La demo usa dati sintetici, un account amministratore condiviso, una singola istanza API e movimenti interamente simulati. La distribuzione avviene dai sorgenti. [Sicurezza e limitazioni](https://robertopisati.github.io/demo-pagamenti-condomini/security-and-reliability/)
+- **Licenza.** Il codice originale è distribuito con licenza MIT. Le dipendenze e le immagini di base conservano le proprie condizioni. [Licenza](https://github.com/robertopisati/demo-pagamenti-condomini/blob/main/LICENSE)
+
+## Pubblicazione della pre-release
+
+1. Dopo il merge della chiusura M7, verificare sul commit definitivo di `main` i controlli obbligatori, il collaudo Compose da volume nuovo in CI e il sito GitHub Pages.
+2. Ottenere l’autorizzazione esplicita per creare e pubblicare il tag annotato `v1.0.0-poc` sul commit verificato e per pubblicare la GitHub Release come pre-release.
+3. Dopo la pubblicazione, verificare tag, commit, titolo, stato di pre-release, collegamenti alla documentazione e distribuzione dei soli sorgenti.
