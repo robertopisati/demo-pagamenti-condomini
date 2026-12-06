@@ -9,7 +9,7 @@
 
 ## Introduzione e obiettivi
 
-Il progetto esplora il flusso che va dalla registrazione di una fattura all’esito di un pagamento. Il portale responsive e il Worker CLI permettono di osservare approvazione, esecuzione, prevenzione dei duplicati e storico delle transizioni.
+Il progetto nasce come *conversation starter* per discutere le scelte tecniche dalla registrazione di una fattura all’esito di un pagamento simulato. Il portale responsive e il Worker CLI permettono di osservare approvazione, esecuzione, prevenzione dei duplicati e storico delle transizioni.
 
 ## Funzionalità
 
@@ -20,7 +20,8 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all’es
 
 ## Documentazione
 
-- [Sito della documentazione su GitHub Pages](https://robertopisati.github.io/demo-pagamenti-condomini/)
+- [Panoramica e risultati su GitHub Pages](https://robertopisati.github.io/demo-pagamenti-condomini/)
+- [Esempio end-to-end](docs/business-analysis.md#esempio-end-to-end) e [metodologia di sviluppo](docs/development-methodology.md)
 
 ## Stack tecnologico
 

@@ -65,6 +65,8 @@ Il completamento dell’invio SignalR imposta `DispatchedAt` anche in assenza di
 
 ## Stack tecnologico e alternative
 
+Lo stack riflette soprattutto l’esperienza consolidata dell’autore. La familiarità con queste tecnologie permette di motivarne vantaggi, limiti e compromessi sulla base dell’uso diretto. La tabella confronta le opzioni rispetto agli obiettivi del PoC. Una scelta per un prodotto reale dipenderebbe dai suoi vincoli tecnici e operativi.
+
 | Area | Scelta per il PoC | Alternativa e valutazione |
 |---|---|---|
 | Backend | C# / .NET 10 LTS, ASP.NET Core | Java/Spring o Python/FastAPI sono validi; C# valorizza familiarità e integrazione con il resto dello stack. |
@@ -74,9 +76,19 @@ Il completamento dell’invio SignalR imposta `DispatchedAt` anche in assenza di
 | Notifiche | SignalR con polling delle notifiche persistenti lato API | SSE copre il flusso monodirezionale. SignalR integra i client .NET e gestisce i trasporti sotto lo stesso contratto. |
 | Integrazioni | Adapter in-process con mock persistente | Un mock HTTP separato simulerebbe meglio i confini di rete; aumenterebbe i processi da gestire. |
 | Ambiente | Docker Compose, servizi locali | Cloud gestito utile in produzione; non necessario per mostrare il flusso e introdurrebbe costi e configurazioni aggiuntivi. |
+| Contratti e qualità | REST/OpenAPI, xUnit, GitHub Actions | Test di dominio e integrazione riproducibili prima di introdurre test e infrastrutture più articolati. |
 
 Il profilo dimostrativo Compose compila un’immagine ASP.NET Core che serve Blazor WebAssembly, REST, SignalR e dispatcher. Un servizio a esecuzione unica usa la stessa immagine per applicare le migrazioni EF prima di avviare l’API o consentire il batch del Worker. L’immagine del Worker parte su richiesta e condivide il database SQL Server sulla rete interna. Il volume dati appartiene al progetto Compose. La modalità di sviluppo usa una configurazione separata con il solo SQL Server pubblicato su loopback e API e CLI avviate da SDK.
-| Contratti e qualità | REST/OpenAPI, xUnit, GitHub Actions | Test di dominio e integrazione riproducibili prima di introdurre test e infrastrutture più articolati. |
+
+### Modalità di integrazione bancaria
+
+Il PoC adotta un modello di interazione basato sull'invio delle disposizioni e sulla verifica puntuale degli esiti, privilegiando la possibilità di osservare l'intero processo durante la dimostrazione. In un contesto reale, questo modello potrebbe essere implementato attraverso API e webhook per la comunicazione asincrona degli aggiornamenti.
+
+L'esperienza maturata nell'ambito delle integrazioni bancarie mostra tuttavia come molti istituti continuino a privilegiare modalità di integrazione batch, basate sullo scambio di file cifrati tramite SFTP. In questi contesti trovano ampio impiego i messaggi delle famiglie pain e camt dello standard ISO 20022, rispettivamente per l'inoltro delle disposizioni e dei relativi aggiornamenti di stato, e per la rendicontazione dei movimenti e la riconciliazione.
+
+La scelta della modalità di integrazione non dovrebbe quindi essere dettata da una preferenza tecnologica, ma dalle capacità dei partner bancari, dai contratti di servizio e dai requisiti operativi.
+
+La separazione tra logica applicativa e adapter del provider favorisce l'adozione di differenti modalità di integrazione, preservando per quanto possibile le regole di business e i principi di integrità finanziaria, idempotenza, tracciabilità e riconciliazione. Il provider attuale è simulato in-process con persistenza locale e non implementa collegamenti bancari reali.
 
 ### Database: PostgreSQL o SQL Server
 
@@ -89,8 +101,6 @@ Riferimento tecnico: [lock e row versioning in SQL Server](https://learn.microso
 ### Perché un monolite modulare
 
 Una soluzione a microservizi avrebbe senso con confini di dominio maturi, carichi distinti o team autonomi che necessitano di rilasci indipendenti. Introdurrebbe però contratti distribuiti, failure di rete, osservabilità e coordinamento dei dati tra servizi. Nel contesto ipotizzato la consistenza transazionale e la semplicità di gestione hanno un valore maggiore. La CLI resta un processo separato perché il lavoro differito ha un ciclo di vita diverso dall'API, non perché debba diventare un microservizio.
-
-La modularità logica mantiene una via evolutiva: estrarre un componente solo a fronte di misure di carico, esigenze di disponibilità o confini organizzativi che lo giustifichino. Non è previsto un orchestratore dedicato.
 
 ## Struttura del codice
 
@@ -123,8 +133,10 @@ Ogni elemento dello storico include `readAt`. La risposta include `unreadCount` 
 
 L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dell’account demo. Il JWT Bearer autentica le richieste successive e una policy riserva il Payment Management all’amministratore. L’API ricava l’attore dal claim `sub` e lo registra sulla fattura o sull’evento di approvazione. In Development, Swagger UI usa lo schema Bearer esposto da OpenAPI. Vedere [ADR-0004](adr/0004-authentication.md).
 
-## Evoluzione e valutazione di una piattaforma esistente
+## Evoluzione architetturale
 
-Questa architettura è un esercizio indipendente, non una roadmap di sostituzione. Prima di proporre cambiamenti a un prodotto reale occorrerebbe conoscere codice e infrastruttura esistenti, vincoli commerciali e normativi, contratti dei partner, processi di rilascio, competenze disponibili, costi e rischi operativi. L'assessment dovrebbe distinguere ciò che funziona e va preservato da ciò che richiede interventi, stabilendo priorità con la direzione e criteri misurabili di accettazione. Solo dopo tale analisi avrebbe senso definire sequenza, risorse, responsabilità e tempi. Non si assumono criticità di piattaforme non esaminate.
+- **Scalabilità orizzontale.** Più istanze API richiederebbero coordinamento del dispatcher e delle connessioni SignalR. Più worker potrebbero condividere la presa in carico atomica, verificando contesa sul database, limiti del provider e comportamento al recupero delle lease.
+- **Elaborazione asincrona.** La tabella dei job è sufficiente per la demo. Un broker sarebbe da valutare se misure di carico indicassero la necessità di assorbire picchi o disaccoppiare i consumatori. Aumenterebbe i costi operativi e richiederebbe di gestire riconsegne e coerenza con le transazioni SQL.
+- **Servizi gestiti ed estrazione.** Database, messaggistica o notifiche gestiti potrebbero ridurre il lavoro operativo a fronte di costi ricorrenti e vincoli del fornitore. Estrarre un componente avrebbe senso con confini maturi e un beneficio misurabile per carico, disponibilità o rilasci indipendenti, considerando i nuovi costi di rete, osservabilità e consistenza distribuita.
 
 Le scelte principali sono riepilogate negli [ADR](adr/0001-modular-monolith.md); i rischi e i controlli sono approfonditi nella pagina [Sicurezza e affidabilità](security-and-reliability.md).

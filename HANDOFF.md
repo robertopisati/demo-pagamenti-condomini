@@ -1,5 +1,12 @@
 # Passaggio di consegne
 
+## Consolidamento della documentazione pubblica — 2026-12-06
+
+- Attività autonoma sul branch `feature/documentation-consolidation`, basato su `origin/main` al commit `ba84278`. Approvato il piano documentale. Nessuna modifica applicativa, architetturale o allo stato delle milestone.
+- Aggiornati `README.md`, `zensical.toml`, `docs/index.md`, `docs/business-analysis.md`, `docs/architecture.md` e `docs/security-and-reliability.md`. Aggiunta `docs/development-methodology.md`. La panoramica riepiloga le verifiche documentate nel collaudo M7.4. Le schermate riutilizzate illustrano la variante con esito incerto. Le opzioni di integrazione bancaria e la valutazione per un possibile go-live sono presentate come ipotesi.
+- `zensical build --clean --strict` completato con successo. Chrome headless sulla preview locale ha verificato l’ordine della nuova voce, 13 destinazioni di navigazione, 226 riferimenti locali, 2 schermate e 6 diagrammi Mermaid renderizzati. `git diff --check` superato. I test applicativi citati nella panoramica provengono dal collaudo M7.4 e non sono stati rieseguiti per questa modifica documentale.
+- Approvati commit, push e apertura della pull request verso main. Il merge richiede approvazione separata.
+
 ## M7.4 — Final Documentation & Demo — 2026-12-06
 
 - Approvata M7.4 per commit, push e apertura della PR il 6 dicembre 2026. Verificato il merge della PR #11, aggiornato `main` al commit `9cf801b` e creato il branch `docs/m7-demo-release`. Il merge richiede autorizzazione esplicita.

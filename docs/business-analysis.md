@@ -46,5 +46,12 @@ Una fattura di 450 euro per le pulizie del Condominio Verdi scade oggi. Un ammin
 
 Se si ripete l'elaborazione, non deve comparire un secondo movimento. Se invece la risposta del servizio viene persa dopo l'accettazione, l'amministratore vede l'esito incerto fino alla verifica. Questi scenari mostrano il valore della soluzione: separare responsabilità, ridurre attività ripetitive e rendere affidabile e visibile il percorso della disposizione.
 
-Il [workflow](payment-workflow.md) formalizza questi passaggi; i [requisiti](requirements.md) li traducono in comportamenti verificabili.
+Le schermate del collaudo mostrano la variante con esito incerto. Sul desktop, lo storico della disposizione passa da **Esito incerto** a **Eseguito** dopo la verifica presso il provider simulato.
 
+![Dettaglio desktop con stato Eseguito e riconciliazione nello storico della disposizione](assets/screenshots/disposizione-desktop.png)
+
+Sul mobile, lo stesso account ritrova la notifica di esito nello storico. Lo stato di lettura è condiviso tra le sessioni.
+
+![Storico mobile con la notifica dell’esito riconciliato e le notifiche ancora da leggere](assets/screenshots/notifiche-mobile.png)
+
+Il [workflow](payment-workflow.md) formalizza questi passaggi; i [requisiti](requirements.md) li traducono in comportamenti verificabili.

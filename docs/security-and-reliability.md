@@ -1,33 +1,36 @@
 # Sicurezza e affidabilità
 
-Un pagamento non è una normale modifica anagrafica: un errore può produrre una conseguenza finanziaria. Per questo la progettazione deve considerare insieme sicurezza applicativa, correttezza delle transazioni, gestione delle anomalie e capacità operativa. I controlli previsti nel PoC dimostrano alcuni principi; i controlli produttivi sono ipotesi da valutare, non funzionalità già disponibili.
+## Controlli del PoC
 
-## Integrità del processo finanziario
+Il PoC usa dati sintetici e simula i movimenti finanziari. Chiavi idempotenti, vincoli univoci e presa in carico atomica proteggono da approvazioni ed esecuzioni duplicate. Le transizioni sono validate lato server. Eventi persistenti e log correlabili consentono di ricostruire gli esiti, mentre la riconciliazione verifica lo stato presso il provider simulato dopo un timeout. [Workflow del pagamento](payment-workflow.md)
 
-| Rischio | Controllo previsto nel PoC | Aspetti da valutare in produzione |
-|---|---|---|
-| Doppio pagamento | Chiave idempotente stabile, vincoli univoci e lookup dell'esito | Contratti di idempotenza dei partner, riconciliazione con evidenze bancarie |
-| Timeout con esito ignoto | Stato Unknown, verifica prima di ogni eventuale nuovo invio | Procedure per anomalie, escalation e riconciliazione operativa |
-| Concorrenza | Claim atomico, token, lease e versioni | Test di carico, monitoraggio dei job bloccati, procedure di recovery |
-| Modifiche arbitrarie | Comandi applicativi, validazione e transizioni server-side | Ruoli, segregazione dei compiti, autorizzazioni per importi e beneficiari |
-| Perdita della traccia | Eventi persistenti e log correlabili | Audit protetto, retention, verifiche e alert |
+Identity applica hashing delle password e lockout dopo cinque tentativi falliti per cinque minuti. L’API limita il login a dieci richieste al minuto per IP, valida il JWT, applica una policy amministratore e registra l’attore delle operazioni sulle fatture. Il limite è in memoria e il JWT resta valido fino alla scadenza salvo sostituzione della chiave. La password pubblica e condivisa del profilo Development serve alle prove isolate.
 
-L'idempotenza non equivale a garantire una consegna esattamente una volta in un sistema distribuito: il provider reale deve offrire un contratto verificabile e la piattaforma deve riconciliare gli esiti incerti. La traccia applicativa non sostituisce un libro contabile o un audit trail certificato.
+Il profilo Compose dimostrativo genera credenziali locali, pubblica HTTPS su loopback per impostazione predefinita e mantiene SQL Server sulla rete interna. Migrazione, API e Worker condividono l’account amministrativo SQL locale. SqlClient cifra il trasporto e accetta il certificato del container. Gli operatori con accesso a Docker possono leggere la configurazione dei container. Eventuali proxy e strumenti di osservabilità devono omettere il parametro `access_token` del trasporto SignalR. [ADR sull’autenticazione](adr/0004-authentication.md) · [Architettura delle notifiche](architecture.md#elaborazione-differita-e-aggiornamenti)
 
-## Sicurezza applicativa e protezione dei dati
+## Production Readiness Assessment
 
-In un ambiente produttivo occorrerebbe definire un modello di identità e autorizzazione server-side, con isolamento tra studi e condomini, MFA per operazioni sensibili, tracciamento delle autorizzazioni e controllo delle variazioni dei dati del beneficiario. Le integrazioni richiederebbero gestione dei segreti, rotazione delle credenziali, canali cifrati, verifica delle firme dei webhook e difesa contro replay. Il PoC usa dati sintetici e HTTPS su loopback. Identity applica hashing delle password e lockout dopo cinque tentativi falliti per cinque minuti. L’API limita il login a dieci richieste al minuto per IP, valida firma, algoritmo, issuer, audience e scadenza del JWT, applica una policy amministratore e registra l’attore delle operazioni sulle fatture. Il limite per IP è in memoria e il JWT resta valido fino alla scadenza salvo sostituzione della chiave. Gestione centralizzata delle sessioni, rate limiting distribuito, MFA e rotazione gestita delle chiavi richiedono un progetto produttivo dedicato.
+La valutazione è ipotetica. Priorità, soglie e responsabilità dipenderebbero dai requisiti produttivi, dal modello operativo e dai contratti dei partner. I criteri descrivono prove da pianificare prima di un eventuale uso reale.
 
-La password condivisa `amministratore` è pubblica e abilita l’accesso a `demo-admin` nelle installazioni Development che usano il valore predefinito. Semplifica la demo e le prove manuali. È adatta solo alla prova isolata con dati sintetici. Chiave JWT e connessione al database richiedono configurazione esterna. Un ambiente di produzione richiede credenziali individuali e verificate nell’ambito della gestione delle identità.
+| Area e priorità indicativa | Criteri di accettazione proposti |
+|---|---|
+| Isolamento, autorizzazioni e segregazione dei compiti · potenziale blocco | Test di API, storico e notifiche negano accessi tra studi e condomini non autorizzati. Ruoli, importi e beneficiari sono verificati lato server. Le prove confermano la separazione tra chi inserisce, autorizza e gestisce le anomalie, secondo il modello concordato. |
+| Identità e credenziali · potenziale blocco | Identità individuali e MFA per le operazioni sensibili secondo policy. Ogni servizio ha credenziali con privilegi minimi. Una prova di rotazione e revoca dimostra che le credenziali precedenti cessano di funzionare entro il tempo concordato. |
+| Audit e tracciabilità · potenziale blocco | Da un campione di pagamenti si ricostruiscono attore, autorizzazione, tentativi ed evidenze del partner. Le prove verificano accessi, protezione da modifiche e conservazione dell’audit. |
+| Continuità e monitoraggio · potenziale blocco | Una prova di ripristino da backup misura perdita dati e tempi rispetto a RPO e RTO concordati. Una simulazione di guasto verifica alert, presa in carico e ripresa controllata dell’elaborazione. |
+| Integrazione e riconciliazione · potenziale blocco | Le prove di contratto e le simulazioni operative verificano i casi sotto indicati, inclusa la chiusura tracciata delle anomalie entro le soglie concordate. |
+| Capacità e automazione · evoluzione successiva, se il servizio rispetta già gli obiettivi concordati | Valutare scale-out, automazione delle attività ripetitive e analisi storica degli incidenti sulla base di misure di carico e tempi di intervento. |
 
-Il profilo Compose dimostrativo genera credenziali per installazione e conserva la configurazione sul computer. Il certificato HTTPS è montato in sola lettura. L’API pubblica solo HTTPS e usa loopback per impostazione predefinita. Il motore SQL è accessibile dai container sulla rete interna. Per limitare il provisioning del PoC a un solo account SQL, migrazione, API e Worker usano l’amministratore SQL locale. SqlClient cifra il trasporto interno e accetta il certificato del container SQL. L’accesso a Docker consente di leggere la configurazione dei container e va limitato agli operatori della demo.
+### Integrazioni bancarie
 
-## Continuità operativa e compliance
+| Canale | Rischi e verifiche proposte |
+|---|---|
+| API | Verificare identità del partner, autenticazione, integrità del trasporto e contratto di idempotenza. Simulare una risposta persa e una richiesta ripetuta e verificare che la consultazione dello stato preceda un eventuale reinvio. |
+| Webhook | Verificare autenticità e integrità del messaggio, per esempio tramite firma secondo contratto. Rifiutare messaggi non autentici o oltre la finestra ammessa. Provare replay, duplicati e consegne fuori ordine, verificando che lo stato finanziario avanzi solo secondo le transizioni previste. |
+| Batch via SFTP | Verificare identità dell’host, cifratura del file e autenticità e integrità secondo contratto. Simulare file duplicati, alterati, incompleti o assenti e verificare quarantena, alert e recupero tramite ricevute e flussi di ritorno, senza doppia contabilizzazione. |
 
-Il polling lato API riguarda solo le notifiche persistenti e resta indipendente dall’elaborazione dei pagamenti. Il PoC presume una singola istanza API con un dispatcher. Una distribuzione su più istanze richiederebbe coordinamento della consegna e instradamento SignalR. Eventuali proxy e strumenti di osservabilità devono omettere il parametro `access_token` delle richieste di trasporto dell’hub, come fa il logging dell’API per le richieste di avvio.
+### Esiti incerti prolungati
 
-In produzione, backup verificati, ripristino, monitoraggio, gestione degli incidenti e procedure di rilascio controllate dovrebbero essere dimensionati in funzione dei requisiti. RPO e RTO vanno concordati e verificati, non stimati senza informazioni sui servizi e sui contratti.
+Un esito irrisolto oltre la soglia concordata dovrebbe generare un alert al responsabile operativo e aprire una pratica di riconciliazione. L’operatore confronta riferimenti ed evidenze dell’API o dei rendiconti con lo storico applicativo, coinvolge il partner se necessario e registra la decisione con le autorizzazioni previste. Un eventuale reinvio richiede evidenza che l’operazione precedente non sia stata eseguita e una verifica del contratto d’idempotenza. Una prova end-to-end con esito irrisolto verifica alert, presa in carico, sospensione del reinvio e chiusura tracciata.
 
-GDPR, PSD2/SCA, antiriciclaggio e DORA sono ambiti da valutare con i responsabili competenti in base al ruolo effettivo della piattaforma e dei partner. Non si assume che tutti si applichino automaticamente. Prima di un utilizzo reale servirebbero valutazione legale, threat model, test di sicurezza e processi operativi documentati.
-
-Le limitazioni dell'esercizio sono dichiarate nella [panoramica](index.md).
+Il percorso verso un utilizzo reale richiederebbe un threat model, verifiche di sicurezza e una valutazione degli obblighi applicabili in base al ruolo della piattaforma e dei partner. L’assessment descrive ipotesi e criteri di verifica, senza attestare conformità o adeguatezza produttiva.
