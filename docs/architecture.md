@@ -18,7 +18,7 @@ flowchart TD
   C --> B[Adapter pagamento simulato]
   I --> D[(SQL Server 2025)]
   B -->|Persistenza separata logicamente| D
-  D --> P[Dispatcher eventi nella API]
+  D --> P[Dispatcher notifiche nella API]
   P -->|SignalR| W
   P -->|SignalR| M
 ```
@@ -49,7 +49,7 @@ flowchart TD
 | Worker CLI | Punto di ingresso da terminale, composizione delle dipendenze e invocazione dei comandi di elaborazione e riconciliazione del Core. |
 | SQL Server | Anagrafiche, fatture, pagamenti, eventi, notifiche, job e registro del provider simulato. |
 
-Nel PoC le anagrafiche sono in sola lettura. Il Payment Management comprende la registrazione e l'approvazione delle fatture. Il Payment Processing comprende la presa in carico delle disposizioni, l'esecuzione simulata e la riconciliazione. L'approvazione e l'esecuzione di una disposizione sono invece comandi applicativi: la UI non può modificare arbitrariamente uno stato finanziario. Una transazione locale unisce pagamento, evento e job quando si autorizza una fattura; una seconda transazione registra l'esito, gli eventi e le notifiche. Le operazioni verso il provider rimangono fuori dalla transazione applicativa.
+Nel PoC le anagrafiche sono in sola lettura. Il Payment Management comprende la registrazione e l'approvazione delle fatture. Il Payment Processing comprende la presa in carico delle disposizioni, l'esecuzione simulata e la riconciliazione. Una transazione locale unisce pagamento, evento, job e notifica all'approvazione. Le transazioni del Worker registrano lo stato dell'elaborazione o della riconciliazione, gli eventi e le notifiche previste. Le operazioni verso il provider rimangono fuori dalla transazione applicativa.
 
 ### Elaborazione differita e aggiornamenti
 
@@ -57,7 +57,11 @@ Il worker può essere avviato manualmente o richiamato da uno scheduler. Una tab
 
 Il Worker CLI offre due comandi batch, `process` e `reconcile`. Le transizioni e le notifiche sono persistite su SQL Server. Lo storico è consultabile dalle API di Payment Management. Gli eventi del worker hanno un identificativo di correlazione e l'evento di autorizzazione conserva il soggetto autenticato.
 
-L'API rileva gli eventi persistiti dal worker e invia un segnale SignalR ai client. Questi ricaricano i dati via REST; dopo una disconnessione effettuano un nuovo recupero dello stato. In questo modo SignalR non è il registro autorevole delle notifiche e non si presume che la memoria dei due processi sia condivisa. La distribuzione può ripetersi: i client deduplicano per ID. Il meccanismo di polling deve evitare di perdere eventi in caso di commit concorrenti e riavvio (ad esempio rileggendo una finestra di eventi e prevedendo recupero completo via REST).
+Il dispatcher nella Web API legge periodicamente le notifiche confermate con `DispatchedAt` nullo, in lotti da 50 e con uno scope per ciclo. Ogni ricerca valuta nuovamente lo stato delle righe, quindi una transazione confermata in ritardo rimane eleggibile. Un errore lascia la notifica pendente per il passaggio successivo. Il dispatcher si arresta con l’API e riprende dalla tabella al riavvio. Il Worker condivide soltanto SQL Server con il dispatcher.
+
+L'hub `/hubs/notifications` richiede il JWT e la policy amministratore. Il destinatario deriva dal soggetto autenticato. Le sessioni concorrenti della stessa identità ricevono la stessa notifica. Il browser può inviare il JWT nella query della richiesta di trasporto all'hub. I log di avvio richiesta che includono la query sono disabilitati. Il server chiude la connessione alla scadenza del JWT.
+
+Il completamento dell’invio SignalR imposta `DispatchedAt` anche in assenza di connessioni. Un’interruzione tra l’invio e la scrittura può ripetere la distribuzione. Il frontend deduplica per ID, aggiorna le viste interessate con i dati REST e recupera le notifiche dopo l’accesso e la riconnessione. La lettura salva `ReadAt` sulla riga del destinatario. Dopo la scrittura l’API invia `NotificationRead` alle connessioni della stessa identità. Il contatore viene aggiornato via REST e lo storico resta consultabile. Una sola istanza API ospita il dispatcher e le connessioni nel PoC. Una topologia con più istanze richiederebbe coordinamento della consegna e instradamento delle sessioni tra istanze.
 
 ## Stack tecnologico e alternative
 
@@ -67,7 +71,7 @@ L'API rileva gli eventi persistiti dal worker e invia un segnale SignalR ai clie
 | Frontend | Blazor WebAssembly responsive, asset serviti dalla API | Flutter consentirebbe un percorso verso app native; React è una valida scelta web. Blazor riduce linguaggi e tooling per una demo browser. |
 | Persistenza | SQL Server 2025 Standard Developer, EF Core | PostgreSQL offre transazioni, maturità e assenza di licenze proprietarie; la scelta SQL Server privilegia familiarità e coerenza Microsoft. |
 | Elaborazione | CLI e tabella Jobs | Broker e worker distribuiti offrono disaccoppiamento e capacità di assorbire carichi; non sono richiesti dal volume dimostrativo. |
-| Notifiche | SignalR con rilevazione di eventi persistiti | Polling dei client è ancora più semplice ma meno immediato; SSE è sufficiente per un flusso monodirezionale. SignalR integra bene i client .NET. |
+| Notifiche | SignalR con polling delle notifiche persistenti lato API | SSE copre il flusso monodirezionale. SignalR integra i client .NET e gestisce i trasporti sotto lo stesso contratto. |
 | Integrazioni | Adapter in-process con mock persistente | Un mock HTTP separato simulerebbe meglio i confini di rete; aumenterebbe i processi da gestire. |
 | Ambiente | Docker Compose, servizi locali | Cloud gestito utile in produzione; non necessario per mostrare il flusso e introdurrebbe costi e configurazioni aggiuntivi. |
 | Contratti e qualità | REST/OpenAPI, xUnit, GitHub Actions | Test di dominio e integrazione riproducibili prima di introdurre test e infrastrutture più articolati. |
@@ -111,7 +115,9 @@ Solution: `CondoPaymentManager.sln` (o formato `.slnx` se scelto esplicitamente)
 | GET | /api/payments/{id} | Dettaglio disposizione e stato |
 | GET | /api/payments/{id}/events | Storico |
 
-L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e pubblica il contratto in `/openapi/v1.json`. La creazione della disposizione, dell’evento iniziale e del job avviene in una sola transazione. Una richiesta concorrente che perde la gara sul vincolo univoco della fattura legge la disposizione esistente dopo il rollback e ne restituisce lo stato corrente. La consultazione delle notifiche è prevista con M6.
+L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e pubblica il contratto in `/openapi/v1.json`. Una richiesta concorrente di approvazione che perde la gara sul vincolo univoco della fattura legge la disposizione esistente dopo il rollback e ne restituisce lo stato corrente. `GET /api/notifications` consulta le notifiche del soggetto autenticato, dalla più recente, in pagine da 50 elementi con parametro `offset` e campo `nextOffset`.
+
+Ogni elemento dello storico include `readAt`. La risposta include `unreadCount` per l’intero account. `PUT /api/notifications/{id}/read` registra la prima lettura del destinatario autenticato e restituisce lo stesso timestamp alle richieste ripetute. L’API restituisce HTTP 404 quando la notifica è assente o appartiene a un altro utente.
 
 L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dell’account demo. Il JWT Bearer autentica le richieste successive e una policy riserva il Payment Management all’amministratore. L’API ricava l’attore dal claim `sub` e lo registra sulla fattura o sull’evento di approvazione. In Development, Swagger UI usa lo schema Bearer esposto da OpenAPI. Vedere [ADR-0004](adr/0004-authentication.md).
 

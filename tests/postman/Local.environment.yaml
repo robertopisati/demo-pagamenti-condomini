@@ -5,7 +5,7 @@ values:
   - key: demoUserName
     value: demo-admin
   - key: demoPassword
-    value: ''
+    value: amministratore
   - key: expiredAccessToken
     value: ''
   - key: condoId
@@ -21,6 +21,10 @@ values:
   - key: paymentId
     value: ''
   - key: approvalEventId
+    value: ''
+  - key: notificationId
+    value: ''
+  - key: notificationReadAt
     value: ''
   - key: missingId
     value: ffffffff-ffff-4fff-bfff-ffffffffffff

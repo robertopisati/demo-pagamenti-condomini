@@ -3,6 +3,7 @@ using CondoPaymentManager.Api;
 using CondoPaymentManager.Core;
 using CondoPaymentManager.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<PaymentDbContext>((services, options) =>
@@ -17,6 +18,13 @@ builder.Services.AddProblemDetails(options =>
         context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddApiAuthentication();
+// Hosting request-start diagnostics can include the browser's WebSocket query string.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.AspNetCore.Http.Connections", LogLevel.Warning);
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, NotificationUserIdProvider>();
+builder.Services.AddScoped<INotificationStore, EfNotificationStore>();
+builder.Services.AddHostedService<NotificationDispatcher>();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerOpenApi>();
@@ -71,8 +79,12 @@ app.UseAuthorization();
 
 app.MapAuthentication();
 app.MapPaymentManagement();
+app.MapNotifications();
 app.MapGet("/", () => Results.Redirect("/app")).AllowAnonymous();
-app.MapFallbackToFile("/app/{*path:nonfile}", "index.html").AllowAnonymous();
+app.MapFallbackToFile("/app/{*path:nonfile}", "index.html", new StaticFileOptions
+{
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
+}).AllowAnonymous();
 await app.ProvisionDemoAdministratorAsync();
 app.Run();
 

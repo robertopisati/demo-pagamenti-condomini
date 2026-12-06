@@ -1,6 +1,8 @@
 @inherits LayoutComponentBase
 @inject DemoSession Session
 @inject NavigationManager Navigation
+@inject LiveNotifications Notifications
+@implements IDisposable
 
 <a class="skip" href="#main">Salta al contenuto</a>
 <div class="shell">
@@ -11,6 +13,13 @@
                 <NavLink href="app" Match="NavLinkMatch.All">Panoramica</NavLink>
                 <NavLink href="app/fatture">Fatture</NavLink>
                 <NavLink href="app/pagamenti">Pagamenti</NavLink>
+                <NavLink href="app/notifiche">
+                    Notifiche
+                    @if (Notifications.UnreadCount > 0)
+                    {
+                        <span class="notification-count" aria-label="@($"{Notifications.UnreadCount} da leggere")">(@Notifications.UnreadCount)</span>
+                    }
+                </NavLink>
                 <NavLink href="app/condomini">Condomini</NavLink>
                 <NavLink href="app/fornitori">Fornitori</NavLink>
             </nav>
@@ -20,10 +29,35 @@
             </div>
         </AuthorizeView>
     </aside>
-    <main id="main" tabindex="-1">@Body</main>
+    <main id="main" tabindex="-1">
+        <AuthorizeView>
+            @if (Notifications.ReadError is { } readError)
+            {
+                <p class="error" role="alert">@readError</p>
+            }
+            @if (Notifications.Latest is { } notice)
+            {
+                <div class="notification-card @(notice.Status is "Failed" or "Unknown" ? "notice-attention" : "")" role="status">
+                    <a href="@($"app/pagamenti/{notice.PaymentId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">@notice.Message</a>
+                    <button type="button" @onclick="Notifications.Dismiss">Chiudi</button>
+                </div>
+            }
+        </AuthorizeView>
+        @Body
+    </main>
 </div>
 
 @code {
+    protected override void OnInitialized()
+    {
+        Notifications.Changed += OnNotificationsChanged;
+        Notifications.Start();
+    }
+
+    private void OnNotificationsChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Notifications.Changed -= OnNotificationsChanged;
+
     private void Logout()
     {
         Session.End();

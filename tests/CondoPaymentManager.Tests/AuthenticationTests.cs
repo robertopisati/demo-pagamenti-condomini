@@ -113,6 +113,40 @@ public sealed class AuthenticationTests
     }
 
     [SqlServerFact]
+    public async Task DevelopmentLoginUsesPublicPasswordAfterProvisioningOrExplicitReset()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        using (var app = RestApiTests.OpenApi(database.ConnectionString, useLocalDemoPassword: true))
+        using (var client = RestApiTests.CreateHttpsClient(app))
+        using (var login = await client.PostAsJsonAsync("/api/auth/login",
+            new { UserName = "demo-admin", Password = "amministratore" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        }
+
+        await using var db = database.Open();
+        var user = await db.Users.SingleAsync();
+        user.PasswordHash = new Microsoft.AspNetCore.Identity.PasswordHasher<Infrastructure.ApplicationUser>()
+            .HashPassword(user, RestApiTests.TestPassword);
+        await db.SaveChangesAsync();
+
+        using (var app = RestApiTests.OpenApi(database.ConnectionString, useLocalDemoPassword: true))
+        using (var client = RestApiTests.CreateHttpsClient(app))
+        using (var login = await client.PostAsJsonAsync("/api/auth/login",
+            new { UserName = "demo-admin", Password = RestApiTests.TestPassword }))
+        {
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        }
+
+        using var reset = RestApiTests.OpenApi(database.ConnectionString, useLocalDemoPassword: true, resetLocalDemoPassword: true);
+        using var resetClient = RestApiTests.CreateHttpsClient(reset);
+        using var resetLogin = await resetClient.PostAsJsonAsync("/api/auth/login",
+            new { UserName = "demo-admin", Password = "amministratore" });
+        Assert.Equal(HttpStatusCode.OK, resetLogin.StatusCode);
+        Assert.Equal(1, await db.Users.CountAsync());
+    }
+
+    [SqlServerFact]
     public async Task FailedLoginsLockAccountAndReturnTheSameErrorAsUnknownUser()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -141,7 +175,7 @@ public sealed class AuthenticationTests
         Assert.True((await context.Users.SingleAsync()).LockoutEnd > DateTimeOffset.UtcNow);
     }
 
-    private static string CreateToken(string scenario)
+    internal static string CreateToken(string scenario, DateTime? expires = null)
     {
         var now = DateTime.UtcNow;
         var subject = scenario switch
@@ -166,7 +200,7 @@ public sealed class AuthenticationTests
                 _ => Audience,
             },
             NotBefore = now.AddMinutes(-2),
-            Expires = scenario == "expired" ? now.AddMinutes(-1) : now.AddMinutes(1),
+            Expires = expires ?? (scenario == "expired" ? now.AddMinutes(-1) : now.AddMinutes(1)),
             SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), algorithm),
         });
         if (scenario == "altered")

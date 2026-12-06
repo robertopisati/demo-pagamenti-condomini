@@ -1,0 +1,63 @@
+@page "/app/notifiche"
+@attribute [Authorize]
+@inherits ApiPage
+@implements IDisposable
+@inject LiveNotifications Notifications
+
+<PageTitle>Notifiche</PageTitle>
+<h1>Notifiche</h1>
+@if (!Notifications.Connected)
+{
+    <p role="status">Aggiornamenti in tempo reale in riconnessione.</p>
+}
+<LoadState Busy="Busy" Error="@(Error?.Message ?? (Notifications.HistoryUnavailable ? "Storico temporaneamente non disponibile." : null))" />
+<button type="button" @onclick="ReloadAsync" disabled="@Busy">Aggiorna elenco</button>
+@if (!Busy && Error is null && !Notifications.HistoryUnavailable && !Notifications.Items.Any())
+{
+    <p>Nessuna notifica.</p>
+}
+<ul class="notification-list">
+    @foreach (var notice in Notifications.Items)
+    {
+        <li @key="notice.Id" class="notification-card @(notice.Status is "Failed" or "Unknown" ? "notice-attention" : "")">
+            <div>
+                <strong><a href="@($"app/pagamenti/{notice.PaymentId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">@notice.Message</a></strong>
+                @if (Notifications.IsUnread(notice.Id))
+                {
+                    <span class="notification-unread">Da leggere</span>
+                }
+                <div>@Display.Time(notice.CreatedAt)</div>
+                <a href="@($"app/fatture/{notice.InvoiceId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">Fattura</a>
+                <a href="@($"app/pagamenti/{notice.PaymentId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">Pagamento e storico</a>
+            </div>
+            <StatusBadge Status="@notice.Status" />
+        </li>
+    }
+</ul>
+@if (Notifications.NextOffset is not null)
+{
+    <button type="button" @onclick="LoadOlderAsync" disabled="@Busy">Mostra altre notifiche</button>
+}
+
+@code {
+    protected override void OnInitialized() => Notifications.Changed += Changed;
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Notifications.Changed -= Changed;
+
+    private Task ReloadAsync() => RunHistoryAsync(Notifications.ReloadAsync);
+    private Task LoadOlderAsync() => RunHistoryAsync(Notifications.LoadOlderAsync);
+
+    private async Task RunHistoryAsync(Func<Task> action)
+    {
+        try
+        {
+            await RunAsync(action);
+        }
+        catch (OperationCanceledException)
+        {
+            // The session ended while reading history.
+        }
+    }
+}

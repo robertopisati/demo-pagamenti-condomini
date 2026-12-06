@@ -8,6 +8,7 @@ public abstract class ApiPage : ComponentBase
     [Inject] protected PaymentApi Api { get; set; } = default!;
     protected bool Busy { get; private set; }
     protected ApiException? Error { get; private set; }
+    protected virtual void OnIdle() { }
 
     protected async Task RunAsync(Func<Task> action)
     {
@@ -29,6 +30,7 @@ public abstract class ApiPage : ComponentBase
         finally
         {
             Busy = false;
+            OnIdle();
         }
     }
 }

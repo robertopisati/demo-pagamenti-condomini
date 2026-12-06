@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/notifications/{{notificationId}}/read"
+method: PUT
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Lettura della notifica registrata", () => {
+          pm.response.to.have.status(200);
+          const receipt = pm.response.json();
+          pm.expect(receipt.id).to.equal(pm.environment.get("notificationId"));
+          pm.expect(receipt.readAt).to.be.a("string").and.not.empty;
+          pm.expect(Number.isNaN(Date.parse(receipt.readAt))).to.equal(false);
+          pm.environment.set("notificationReadAt", receipt.readAt);
+      });
+    language: text/javascript
+order: 11250

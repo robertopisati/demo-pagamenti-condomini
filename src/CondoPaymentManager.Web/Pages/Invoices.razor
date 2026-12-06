@@ -1,6 +1,6 @@
 @page "/app/fatture"
 @attribute [Authorize]
-@inherits ApiPage
+@inherits LivePaymentPage
 
 <PageTitle>Fatture · Condo Payment Manager</PageTitle>
 <header class="page-header">
@@ -10,7 +10,7 @@
 <LoadState Busy="Busy" Error="@Error?.Message" />
 @if (invoices is not null)
 {
-    <label class="check"><input type="checkbox" @bind="PendingOnly" /> Solo fatture da approvare</label>
+    <label class="check"><input type="checkbox" data-lpignore="true" @bind="PendingOnly" /> Solo fatture da approvare</label>
     var visible = invoices.Where(item => !PendingOnly || !payments.ContainsKey(item.Id)).ToArray();
     if (visible.Length == 0)
     {
@@ -49,7 +49,9 @@
     private Dictionary<Guid, string> condos = [];
     private Dictionary<Guid, string> suppliers = [];
 
-    protected override Task OnInitializedAsync() => RunAsync(async () =>
+    protected override Task OnInitializedAsync() => RefreshAsync();
+
+    protected override Task RefreshAsync() => RunAsync(async () =>
     {
         var invoiceTask = Api.InvoicesAsync();
         var paymentTask = Api.PaymentsAsync();

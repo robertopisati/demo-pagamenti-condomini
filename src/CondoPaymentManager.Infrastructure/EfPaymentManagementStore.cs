@@ -65,14 +65,30 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
         CancellationToken cancellationToken)
     {
         db.AddRange(payment, paymentEvent, job);
+        Notification? notification = null;
+        if (paymentEvent.ActorUserId is Guid recipient)
+        {
+            notification = new Notification
+            {
+                Id = Guid.NewGuid(), UserId = recipient, PaymentEventId = paymentEvent.Id,
+                CreatedAt = paymentEvent.CreatedAt, Message = "Pagamento autorizzato.",
+            };
+            db.Notifications.Add(notification);
+        }
+
         try
         {
-            // EF Core commits all three inserts in the same SQL Server transaction.
+            // Approval and its notification become visible in the same transaction.
             await db.SaveChangesAsync(cancellationToken);
             return payment;
         }
         catch (DbUpdateException error) when (IsUniqueViolation(error))
         {
+            if (notification is not null)
+            {
+                db.Entry(notification).State = EntityState.Detached;
+            }
+
             db.Entry(job).State = EntityState.Detached;
             db.Entry(paymentEvent).State = EntityState.Detached;
             db.Entry(payment).State = EntityState.Detached;

@@ -9,7 +9,7 @@
 <LoadState Busy="Busy" Error="@Error?.Message" />
 @if (items is not null)
 {
-    <label class="filter">Cerca per nome <input type="search" @bind="search" @bind:event="oninput" /></label>
+    <label class="filter">Cerca per nome <input type="search" autocomplete="off" data-lpignore="true" @bind="search" @bind:event="oninput" /></label>
     var results = items.Where(item => item.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
     if (results.Length == 0)
     {

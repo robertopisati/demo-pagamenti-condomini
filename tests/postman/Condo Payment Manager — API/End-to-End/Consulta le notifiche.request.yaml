@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/notifications?offset=0"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Storico del destinatario e approvazione persistente", () => {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.headers.get("Cache-Control")).to.include("no-store");
+          const page = pm.response.json();
+          pm.expect(page.items).to.be.an("array");
+          pm.expect(page.items.length).to.be.at.most(50);
+          pm.expect(new Set(page.items.map(row => row.id)).size).to.equal(page.items.length);
+          const approval = page.items.filter(row => row.paymentId === pm.environment.get("paymentId") && row.status === "Authorized");
+          pm.expect(approval).to.have.lengthOf(1);
+          pm.expect(approval[0].invoiceId).to.equal(pm.environment.get("invoiceId"));
+          pm.expect(approval[0].message).to.be.a("string").and.not.empty;
+          pm.expect(approval[0].readAt).to.equal(null);
+          pm.expect(page.unreadCount).to.be.at.least(1);
+          pm.environment.set("notificationId", approval[0].id);
+          pm.expect(Number.isNaN(Date.parse(approval[0].createdAt))).to.equal(false);
+          pm.expect(page.nextOffset).to.equal(page.nextOffset === null ? null : 50);
+      });
+    language: text/javascript
+order: 11000

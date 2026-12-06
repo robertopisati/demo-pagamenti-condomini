@@ -26,15 +26,19 @@ erDiagram
 | Invoices | condo_id FK, supplier_id FK, invoice_number, amount, due_date, created_at, RegisteredByUserId FK opzionale |
 | Payments | invoice_id FK unique, amount, currency, status, scheduled_at, idempotency_key unique, provider_reference nullable, row_version (`rowversion`), updated_at |
 | PaymentEvents | payment_id FK, previous_status nullable, new_status, event_type, correlation_id, created_at, ActorUserId FK opzionale |
-| Notifications | user_id FK, payment_event_id FK, message, created_at |
+| Notifications | user_id FK, payment_event_id FK, message, created_at, dispatched_at nullable, read_at nullable |
 | Jobs | payment_id FK, kind, status, available_at, lease_until, claim_token, attempts |
 | MockTransactions | payment_id FK unique, idempotency_key unique, amount, outcome, provider_reference unique, created_at |
 
-La migrazione M3bis aggiunge le tabelle ASP.NET Core Identity. La chiave primaria di `AspNetUsers` è anche una FK verso `users`. Identity gestisce hash, nome utente normalizzato, contatori di accesso e lockout. Lo store include le tabelle standard per claim, login e token; il PoC usa la sola autenticazione locale. Le nuove colonne di audit sono opzionali per conservare i record precedenti e per gli eventi automatici senza attore utente. Il provisioning applicativo crea l’account dopo la migrazione.
+La migrazione M3bis aggiunge le tabelle ASP.NET Core Identity. La chiave primaria di `AspNetUsers` è anche una FK verso `users`. Identity gestisce hash, nome utente normalizzato, contatori di accesso e lockout. Lo store include le tabelle standard per claim, login e token. Le nuove colonne di audit sono opzionali per conservare i record precedenti e per gli eventi automatici senza attore utente. Il seed crea il profilo applicativo in `users`. Il provisioning dell’API crea l’account di accesso dopo la migrazione e salva l’hash della password scelta. [ADR-0004](adr/0004-authentication.md)
 
 Vincoli: importi positivi `decimal(18,2)`, valuta EUR, timestamp `datetimeoffset` (UTC), fattura univoca per condominio/fornitore/numero (semplificazione), notifiche univoche per utente/evento, job univoco per pagamento/tipo. Gli indici coprono la scadenza delle fatture e le coppie stato/disponibilità e stato/scadenza della lease dei job. `due_date` è una data civile. Per la pianificazione, la regola di demo convertirà l'inizio della giornata Europe/Rome nell'istante UTC `scheduled_at`. Le chiavi esterne bloccano le cancellazioni che lascerebbero record dipendenti.
 
 Il pagamento di una notifica si ricava dall'evento a cui punta `PaymentEventId` e dal pagamento associato in `PaymentEvents`. Prima della persistenza si rifiutano importi non validi, fuori dall'intervallo positivo di `decimal(18,2)` o con più di due cifre decimali, senza arrotondamenti impliciti.
+
+L'indice filtrato su `DispatchedAt`, `CreatedAt` e `Id` supporta la ricerca delle notifiche pendenti. Il valore UTC di `DispatchedAt` registra il completamento dell’invio tramite SignalR. La migrazione lascia il campo nullo sulle righe preesistenti, preservando lo storico e rendendole eleggibili per l’invio.
+
+`ReadAt` registra in UTC la prima lettura del destinatario. L’aggiornamento condizionale conserva il timestamp anche con richieste concorrenti. Un indice filtrato per `UserId` e `ReadAt` supporta il conteggio delle notifiche da leggere. La migrazione inizializza il campo a nullo sulle righe esistenti.
 
 Il recupero di un pagamento in `Processing` con lease scaduta registra `Unknown`, invalida il claim precedente e rende disponibile il job di riconciliazione nella stessa transazione. Claim, lease e versione proteggono lo stato dai completamenti tardivi. Un lookup inconcludente lascia il pagamento in `Unknown` e ripianifica lo stesso job senza reinvio. Il vincolo per pagamento e tipo impedisce job duplicati. La registrazione mock è separata dalla transazione che aggiorna lo stato interno, per poter simulare un esito esterno riuscito ma risposta persa. I tipi SQL Server sono `uniqueidentifier` per gli ID, `decimal(18,2)` per gli importi, `date` per le scadenze civili e `datetimeoffset` per gli istanti UTC. In produzione servirebbero multi-tenancy, ruoli, pagamenti parziali e ulteriori dati contabili.
 

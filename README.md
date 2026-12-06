@@ -16,8 +16,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 - Disponibili dal portale web e via API REST con account demo e autenticazione JWT: consultazione di condomini e fornitori, registrazione e consultazione delle fatture, approvazione e consultazione dello stato e dello storico delle disposizioni.
 - Disponibili via Worker CLI: elaborazione delle disposizioni autorizzate e dovute, simulazione persistente degli esiti e riconciliazione per chiave di idempotenza.
 
-### Funzionalità previste
-- Consultazione dello storico e aggiornamenti delle notifiche nelle viste desktop e mobile.
+- Il portale desktop e mobile mostra lo storico delle notifiche, riceve aggiornamenti via SignalR e recupera le notifiche recenti via REST al nuovo accesso o alla riconnessione.
 
 ## Documentazione
 
@@ -28,7 +27,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 | Area | Tecnologie |
 |---|---|
 | API | C#, .NET 10 LTS, ASP.NET Core Web API, Identity, JWT Bearer, REST e OpenAPI |
-| Interfaccia e aggiornamenti previsti | Blazor WebAssembly e SignalR |
+| Interfaccia e aggiornamenti | Blazor WebAssembly e SignalR |
 | Persistenza | Entity Framework Core 10, SQL Server 2025 Standard Developer e Docker Compose |
 | Elaborazione | Worker CLI .NET |
 | Test | xUnit |
@@ -36,7 +35,7 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 ## Stato del progetto
 
-Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management e il Worker CLI per il Payment Processing simulato. L’interfaccia web e gli aggiornamenti realtime sono previsti nelle milestone successive.
+Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management, il Worker CLI per il Payment Processing simulato e il portale web con notifiche in tempo reale.
 
 ## Getting Started
 
@@ -76,25 +75,35 @@ La migrazione iniziale inserisce il profilo applicativo dell’amministratore, d
 
 ### API REST locale
 
-Con il database avviato e migrato, configura il certificato HTTPS di sviluppo e genera una chiave di firma per questa installazione. Scegli una password sintetica di almeno 12 caratteri con maiuscola, minuscola, cifra e simbolo.
+Con il database avviato e migrato, configura il certificato HTTPS di sviluppo e genera una chiave di firma per questa installazione. Al primo avvio in **Development**, l’API crea l’account sintetico `demo-admin` con password `amministratore`.
+
+**Compromesso della demo.** La password è pubblica, condivisa e facile da ricordare per accedere al portale e provare Postman senza script o password manager. Chiunque raggiunga un’istanza che usa questa password può accedere come amministratore. È una scorciatoia per ambienti di prova isolati con dati sintetici. Un ambiente di produzione richiede credenziali individuali e un provisioning sicuro.
 
 ```powershell
 dotnet dev-certs https --trust
-$demoPassword = Read-Host 'Password iniziale di demo-admin' -AsSecureString
 $jwtKey = New-Object byte[] 32
 $random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try { $random.GetBytes($jwtKey) } finally { $random.Dispose() }
 @{
     'Authentication:SigningKey' = [Convert]::ToBase64String($jwtKey)
-    'Authentication:DemoPassword' = [System.Net.NetworkCredential]::new('', $demoPassword).Password
 } | ConvertTo-Json -Compress | dotnet user-secrets set --project src/CondoPaymentManager.Api
-Remove-Variable demoPassword, jwtKey
+Remove-Variable jwtKey
 dotnet run --project src/CondoPaymentManager.Api
 ```
 
-Il profilo Development legge i segreti utente. Per configurazione esterna puoi usare `ConnectionStrings__CondoPaymentManager`, `Authentication__SigningKey` e `Authentication__DemoPassword`. Il primo avvio con la password iniziale crea `demo-admin` tramite Identity. Gli avvii successivi conservano l'hash esistente. Dopo il primo provisioning puoi rimuovere la password iniziale con `dotnet user-secrets remove Authentication:DemoPassword --project src/CondoPaymentManager.Api`. User Secrets conserva la configurazione sul profilo locale in chiaro ed è destinato allo sviluppo.
+Il profilo Development legge i segreti utente per connessione e firma JWT. `Authentication:DemoPassword`, se configurata esternamente, ha precedenza sul valore dimostrativo nel provisioning e deve soddisfare i requisiti ordinari di Identity. Gli avvii successivi preservano l’hash esistente. Le migrazioni creano lo schema e il profilo applicativo. ASP.NET Core Identity crea l’account di accesso e salva la password come hash.
 
-Apri il [portale](https://localhost:5443/) e accedi con l’account demo configurato. Registra una fattura con scadenza odierna. In una seconda finestra accedi con lo stesso account, apri la fattura e conferma l’approvazione. Avvia il comando `process` descritto nella sezione Worker CLI in un terminale configurato per lo stesso database. Apri la disposizione in entrambe le sessioni e usa **Aggiorna** per visualizzare stato e storico. Il token dura 15 minuti e resta in memoria nella singola sessione. Accedi di nuovo dopo la scadenza o dopo un ricaricamento completo del browser.
+Per riallineare una vecchia installazione demo, disattiva eventuali override di `Authentication:DemoPassword` e avvia l’API una volta in Development con `Authentication__ResetLocalDemoPassword=true`. Dopo l’avvio rimuovi l’opzione. Il reset riguarda solo `demo-admin` e azzera l’eventuale blocco di accesso.
+
+Apri il portale su `https://localhost:5443/` e accedi con l’account demo. Registra una fattura con scadenza odierna. In una seconda sessione con lo stesso account apri la fattura dall’elenco e conferma l’approvazione. Apri la disposizione in entrambe le sessioni, quindi esegui `process` da un terminale configurato per lo stesso database. Stato e storico si aggiornano automaticamente. La voce **Notifiche** apre lo storico e consente di raggiungere la fattura e la disposizione.
+
+Il JWT resta in memoria per scheda e dura 15 minuti. Logout e scadenza chiudono la connessione SignalR. Un’interruzione temporanea avvia tentativi di riconnessione con attese progressive. Dopo una riconnessione o un nuovo accesso, il portale recupera le notifiche recenti via REST. Le pagine precedenti restano consultabili dallo storico. Dopo la scadenza o un ricaricamento completo occorre accedere di nuovo.
+
+Il contatore mostra tutte le notifiche da leggere dell’account. Apri una notifica o uno dei suoi collegamenti per registrare la lettura. L’etichetta **Da leggere** scompare in tutte le sessioni connesse dello stesso account e la notifica resta nello storico. Se SignalR è disconnesso, la sessione recupera lo stato alla riconnessione o premendo **Aggiorna elenco**.
+
+Dopo aver aggiornato l’applicazione, ricarica tutte le schede del portale e accedi di nuovo. Una scheda già aperta continua a eseguire il client Blazor caricato prima del riavvio dell’API.
+
+La Web API esegue il dispatcher in una singola istanza. Imposta facoltativamente `Notifications__PollSeconds` a un valore tra 1 e 60 secondi. Il valore predefinito è 2. Applica le migrazioni prima di avviare API e Worker aggiornati. Dopo la migrazione `NotificationReadStatus`, le notifiche preesistenti risultano da leggere perché il precedente stato era conservato solo nella scheda.
 
 Il server ascolta su loopback per impostazione predefinita. Per provare un telefono sulla stessa rete privata, usa un nome risolvibile dal dispositivo o un IP LAN stabile. Configura per Kestrel un certificato HTTPS il cui SAN corrisponda esattamente al nome o all’IP utilizzato. Il telefono deve già considerare attendibile la CA emittente. Per una CA di sviluppo privata installa soltanto il suo certificato pubblico sul dispositivo di prova, secondo la procedura del sistema operativo, e rimuovilo al termine. Conserva PFX, chiave privata e password sul PC, fuori dal repository.
 
@@ -106,12 +115,10 @@ Per provare lo stesso flusso da un secondo terminale PowerShell:
 
 ```powershell
 $api = 'https://localhost:5443'
-$demoPassword = Read-Host 'Password di demo-admin' -AsSecureString
 $login = Invoke-RestMethod -Method Post "$api/api/auth/login" -ContentType 'application/json' -Body (@{
     userName = 'demo-admin'
-    password = [System.Net.NetworkCredential]::new('', $demoPassword).Password
+    password = 'amministratore'
 } | ConvertTo-Json -Compress)
-Remove-Variable demoPassword
 $authHeaders = @{ Authorization = "Bearer $($login.accessToken)" }
 $condos = Invoke-RestMethod "$api/api/condos" -Headers $authHeaders
 $suppliers = Invoke-RestMethod "$api/api/suppliers" -Headers $authHeaders
