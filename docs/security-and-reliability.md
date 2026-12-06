@@ -20,6 +20,8 @@ In un ambiente produttivo occorrerebbe definire un modello di identità e autori
 
 La password condivisa `amministratore` è pubblica e abilita l’accesso a `demo-admin` nelle installazioni Development che usano il valore predefinito. Semplifica la demo e le prove manuali. È adatta solo alla prova isolata con dati sintetici. Chiave JWT e connessione al database richiedono configurazione esterna. Un ambiente di produzione richiede credenziali individuali e verificate nell’ambito della gestione delle identità.
 
+Il profilo Compose dimostrativo genera credenziali per installazione e conserva la configurazione sul computer. Il certificato HTTPS è montato in sola lettura. L’API pubblica solo HTTPS e usa loopback per impostazione predefinita. Il motore SQL è accessibile dai container sulla rete interna. Per limitare il provisioning del PoC a un solo account SQL, migrazione, API e Worker usano l’amministratore SQL locale. SqlClient cifra il trasporto interno e accetta il certificato del container SQL. L’accesso a Docker consente di leggere la configurazione dei container e va limitato agli operatori della demo.
+
 ## Continuità operativa e compliance
 
 Il polling lato API riguarda solo le notifiche persistenti e resta indipendente dall’elaborazione dei pagamenti. Il PoC presume una singola istanza API con un dispatcher. Una distribuzione su più istanze richiederebbe coordinamento della consegna e instradamento SignalR. Eventuali proxy e strumenti di osservabilità devono omettere il parametro `access_token` delle richieste di trasporto dell’hub, come fa il logging dell’API per le richieste di avvio.

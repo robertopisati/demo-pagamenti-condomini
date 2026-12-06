@@ -37,7 +37,58 @@ Il progetto esplora il flusso che va dalla registrazione di una fattura all'esit
 
 Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management, il Worker CLI per il Payment Processing simulato e il portale web con notifiche in tempo reale.
 
-## Getting Started
+## Avvio dimostrativo con Docker Compose
+
+Servono Docker con Compose e un motore per container Linux x86-64, PowerShell e OpenSSL. Su Windows lo script può usare OpenSSL fornito da Git for Windows. Le immagini applicative vengono compilate dai sorgenti con l’SDK nel container di build. Il primo avvio scarica le immagini di base e i pacchetti.
+
+Dalla radice del repository, dopo aver accettato i termini di SQL Server Standard Developer per sviluppo e test:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense
+docker compose --env-file .demo/compose.env up -d --build --wait
+```
+
+In una sessione PowerShell 7 puoi invocare lo stesso script con `& ./scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense`. La preparazione è necessaria una volta per checkout. Crea in `.demo/` un certificato HTTPS per localhost, una password SQL, una password amministratore e una chiave JWT proprie di questa installazione. Il file `compose.env` contiene segreti locali. Conserva la directory e limita l’accesso agli utenti autorizzati. Se la porta 5443 è in uso, passa `-HttpsPort 7543` durante la preparazione oppure modifica `DEMO_HTTPS_PORT` nel file locale.
+
+Rendi attendibile nel profilo di prova il solo certificato pubblico `.demo/localhost.crt` e apri `https://localhost:5443/` con il browser. Accedi con `demo-admin` e il valore locale di `DEMO_ADMIN_PASSWORD`. Per controllare HTTPS dal terminale senza cambiare il trust del sistema, passa il certificato pubblico a curl.
+
+```powershell
+curl.exe --cacert .demo/localhost.crt --include https://localhost:5443/
+docker compose --env-file .demo/compose.env ps -a
+docker compose --env-file .demo/compose.env logs web migrate
+```
+
+SQL Server rimane sulla rete interna e salva i dati nel volume del progetto `condo-payment-demo`. Il servizio `migrate` esce con codice 0 dopo aver applicato le migrazioni mancanti. L’API avvia il provisioning dell’account e il dispatcher, poi l’health check verifica la risposta HTTPS. La configurazione usa un ambiente ASP.NET Core Production per richiedere la credenziale locale e lasciare Swagger alla modalità di sviluppo. L’intero stack rimane destinato alla demo.
+
+Registra e approva una fattura già dovuta per elaborarla. Alla prima esecuzione `--build` prepara l’immagine del Worker. Il processo termina alla fine del batch.
+
+```powershell
+docker compose --env-file .demo/compose.env run --rm --build worker process
+docker compose --env-file .demo/compose.env run --rm worker process
+docker compose --env-file .demo/compose.env run --rm -e PaymentWorker__Simulation=TimeoutAfterAcceptance worker process
+docker compose --env-file .demo/compose.env run --rm worker reconcile
+```
+
+Usa una nuova fattura autorizzata e già dovuta prima del comando con `TimeoutAfterAcceptance`. La riconciliazione verifica l’esito di quella disposizione. Il Worker usa lo stesso database e i log applicativi restano disponibili durante l’esecuzione. Compose mantiene log locali a rotazione per servizio.
+
+```powershell
+docker compose --env-file .demo/compose.env down
+docker compose --env-file .demo/compose.env up -d --wait
+```
+
+Questi comandi fermano e ricreano i container conservando il volume. Con lo stesso progetto la migrazione e il provisioning preservano dati, account e hash esistenti. Per una prova da seed pulito, usa `-p <nome-demo>` prima del sottocomando Compose e scegli una porta libera. Usa lo stesso nome di progetto per tutti i comandi della prova.
+
+### Accesso dalla rete locale
+
+L’ascolto predefinito è su loopback. Per la prova su telefono, usa una rete privata e configura in `.demo/compose.env`:
+
+- `DEMO_BIND_IP` con l’IP privato del computer che esegue Docker.
+- `DEMO_HTTPS_HOST` con il nome o l’IP presente nel SAN del certificato. Il dispositivo deve poter raggiungere lo stesso indirizzo.
+- `DEMO_CERT_FILE`, `DEMO_CERT_PASSWORD` e `DEMO_CA_FILE` con PFX, password e certificato pubblico PEM della CA usata dal client e dall’health check.
+
+Limita la porta HTTPS nel firewall al dispositivo o alla sottorete di prova e rendi attendibile sul telefono la CA del certificato. Usa l’account con password generata per lo stack demo. Dopo la prova, ripristina il bind su loopback e ricrea il servizio. Il profilo Development con password pubblica descritto sotto è destinato allo sviluppo isolato.
+
+## Sviluppo locale con .NET SDK
 
 ### Database locale
 

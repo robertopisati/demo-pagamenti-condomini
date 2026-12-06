@@ -74,6 +74,8 @@ Il completamento dell’invio SignalR imposta `DispatchedAt` anche in assenza di
 | Notifiche | SignalR con polling delle notifiche persistenti lato API | SSE copre il flusso monodirezionale. SignalR integra i client .NET e gestisce i trasporti sotto lo stesso contratto. |
 | Integrazioni | Adapter in-process con mock persistente | Un mock HTTP separato simulerebbe meglio i confini di rete; aumenterebbe i processi da gestire. |
 | Ambiente | Docker Compose, servizi locali | Cloud gestito utile in produzione; non necessario per mostrare il flusso e introdurrebbe costi e configurazioni aggiuntivi. |
+
+Il profilo dimostrativo Compose compila un’immagine ASP.NET Core che serve Blazor WebAssembly, REST, SignalR e dispatcher. Un servizio a esecuzione unica usa la stessa immagine per applicare le migrazioni EF prima di avviare l’API o consentire il batch del Worker. L’immagine del Worker parte su richiesta e condivide il database SQL Server sulla rete interna. Il volume dati appartiene al progetto Compose. La modalità di sviluppo usa una configurazione separata con il solo SQL Server pubblicato su loopback e API e CLI avviate da SDK.
 | Contratti e qualità | REST/OpenAPI, xUnit, GitHub Actions | Test di dominio e integrazione riproducibili prima di introdurre test e infrastrutture più articolati. |
 
 ### Database: PostgreSQL o SQL Server

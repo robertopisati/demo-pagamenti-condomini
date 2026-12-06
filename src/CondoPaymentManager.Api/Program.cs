@@ -5,7 +5,28 @@ using CondoPaymentManager.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrateOnly = args is ["--migrate"];
+var builder = WebApplication.CreateBuilder(migrateOnly ? [] : args);
+if (migrateOnly)
+{
+    // Compose runs this command before starting the API or enabling the worker.
+    var options = new DbContextOptionsBuilder<PaymentDbContext>()
+        .UseSqlServer(RequireConnectionString(builder.Configuration)).Options;
+    await using var database = new PaymentDbContext(options);
+    try
+    {
+        await database.Database.MigrateAsync();
+        Console.WriteLine("Database migrations are up to date.");
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine("Database migration failed ({0}).", exception.GetType().Name);
+        Environment.ExitCode = 1;
+    }
+
+    return;
+}
+
 builder.Services.AddDbContext<PaymentDbContext>((services, options) =>
     options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("CondoPaymentManager")));
 builder.Services.AddScoped<IPaymentManagementStore, EfPaymentManagementStore>();
@@ -32,11 +53,7 @@ builder.Services.AddOpenApi(options =>
 });
 
 var app = builder.Build();
-if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("CondoPaymentManager")))
-{
-    throw new InvalidOperationException(
-        "Configure ConnectionStrings:CondoPaymentManager in the API's development user secrets or set ConnectionStrings__CondoPaymentManager. See README.md.");
-}
+_ = RequireConnectionString(app.Configuration);
 
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
@@ -87,5 +104,14 @@ app.MapFallbackToFile("/app/{*path:nonfile}", "index.html", new StaticFileOption
 }).AllowAnonymous();
 await app.ProvisionDemoAdministratorAsync();
 app.Run();
+
+static string RequireConnectionString(IConfiguration configuration)
+{
+    var connectionString = configuration.GetConnectionString("CondoPaymentManager");
+    return !string.IsNullOrWhiteSpace(connectionString)
+        ? connectionString
+        : throw new InvalidOperationException(
+            "Configure ConnectionStrings:CondoPaymentManager in the API's development user secrets or set ConnectionStrings__CondoPaymentManager. See README.md.");
+}
 
 public partial class Program;

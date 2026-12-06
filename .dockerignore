@@ -1,0 +1,12 @@
+**
+!LICENSE
+!src/
+!src/**
+src/**/bin/
+src/**/obj/
+src/**/.env*
+src/**/appsettings.*.json
+src/**/*.pfx
+src/**/*.p12
+src/**/*.pem
+src/**/*.key
