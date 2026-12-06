@@ -53,6 +53,14 @@ e avvia la pubblicazione automatica della documentazione.
 Gli artefatti generati nella directory `site/` non devono
 essere versionati: vengono prodotti direttamente dalla pipeline.
 
+## Controllo applicativo e distribuzione
+
+Il workflow `Application` usa il job `.NET build and SQL Server tests` su PR verso `main`, push su `main` e avvii manuali. Il ripristino esegue l’audit NuGet per dipendenze dirette e transitive. Un advisory o un errore di accesso ai dati dell’audit fa fallire il controllo. Seguono build Release e test xUnit con SQL Server reale.
+
+Lo stesso job prepara un secondo progetto Compose con credenziali effimere, compila le immagini web e Worker dai sorgenti e avvia l’applicazione dopo le migrazioni. La prova verifica Blazor, HTTPS con il certificato generato, login e passaggio di una fattura da approvata a eseguita tramite Worker CLI. I progetti e i volumi del runner sono isolati per esecuzione. Le immagini restano locali al runner.
+
+Prima di rendere obbligatorio il job applicativo, verificare gli esiti della prima PR con il flusso completo e dell’esecuzione su `main` dopo il merge. La modifica del ruleset richiede approvazione esplicita. Il controllo documentale obbligatorio resta `build`. Il job Pages di pubblicazione è successivo al merge e resta fuori dai controlli richiesti per integrarlo.
+
 ## Visibilità
 
 Il repository e il sito sono pubblici. Includere nella revisione

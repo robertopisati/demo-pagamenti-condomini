@@ -11,20 +11,30 @@ jobs:
   build-and-test:
     name: .NET build and SQL Server tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
+    env:
+      INTEGRATION_PROJECT: condo-ci-sql-${{ github.run_id }}-${{ github.run_attempt }}
+      DELIVERY_PROJECT: condo-ci-demo-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet restore
+      - name: Restore and audit direct and transitive NuGet packages
+        run: >-
+          dotnet restore --force-evaluate
+          -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low
+          -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
       - run: dotnet build --configuration Release --no-restore
       - name: Start SQL Server for integration tests
+        id: integration_start
         shell: bash
         run: |
           password="Aa1!$(openssl rand -hex 24)"
           echo "::add-mask::$password"
-          ACCEPT_EULA=Y MSSQL_SA_PASSWORD="$password" docker compose up -d --wait --wait-timeout 180
+          ACCEPT_EULA=Y MSSQL_SA_PASSWORD="$password" docker compose -p "$INTEGRATION_PROJECT" up -d --wait --wait-timeout 180
           echo "CONDO_SQLSERVER_TEST_CONNECTION=Server=127.0.0.1,14333;Database=master;User ID=sa;Password=$password;Encrypt=True;TrustServerCertificate=True" >> "$GITHUB_ENV"
       - name: Run unit and integration tests
         shell: bash
@@ -32,8 +42,35 @@ jobs:
           test -n "$CONDO_SQLSERVER_TEST_CONNECTION"
           dotnet test --configuration Release --no-build --no-restore
       - name: Stop SQL Server
-        if: always()
+        if: ${{ always() && steps.integration_start.outcome && steps.integration_start.outcome != 'skipped' }}
         env:
           ACCEPT_EULA: 'Y'
           MSSQL_SA_PASSWORD: teardown-only
-        run: docker compose down --volumes
+        run: docker compose -p "$INTEGRATION_PROJECT" down --volumes
+      - name: Prepare isolated delivery configuration
+        id: demo_config
+        shell: bash
+        run: |
+          pwsh -NoProfile -File scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense
+          while IFS= read -r line; do
+            case "${line%%=*}" in
+              MSSQL_SA_PASSWORD|DEMO_ADMIN_PASSWORD|DEMO_SIGNING_KEY|DEMO_CERT_PASSWORD)
+                echo "::add-mask::${line#*=}"
+                ;;
+            esac
+          done < .demo/compose.env
+      - name: Build and start the Compose demo
+        run: |
+          docker compose --env-file .demo/compose.env -p "$DELIVERY_PROJECT" config --quiet
+          docker compose --env-file .demo/compose.env -p "$DELIVERY_PROJECT" up -d --build --wait --wait-timeout 180
+      - name: Verify the web image and build and run the Worker
+        shell: pwsh
+        run: ./scripts/Test-DemoDelivery.ps1 -ProjectName $env:DELIVERY_PROJECT
+      - name: Show Compose diagnostics on failure
+        if: ${{ failure() && steps.demo_config.outcome == 'success' }}
+        run: |
+          docker compose --env-file .demo/compose.env -p "$DELIVERY_PROJECT" ps -a
+          docker compose --env-file .demo/compose.env -p "$DELIVERY_PROJECT" logs --no-color --tail 60
+      - name: Remove the runner demo stack
+        if: ${{ always() && steps.demo_config.outcome == 'success' }}
+        run: docker compose --env-file .demo/compose.env -p "$DELIVERY_PROJECT" down --volumes
