@@ -55,8 +55,14 @@ essere versionati: vengono prodotti direttamente dalla pipeline.
 
 ## Visibilità
 
-La documentazione pubblicata è accessibile pubblicamente.
+Il repository e il sito sono pubblici. Includere nella revisione
+prima della release anche documenti operativi, note e prompt
+raggiungibili da GitHub e fuori dalla navigazione Zensical.
 
-Prima di rendere pubblico il repository, verificare anche
-i documenti operativi, le note e i prompt, poiché la loro
-esclusione dal sito Zensical non li rende privati su GitHub.
+## Licenze e attribuzioni
+
+La [licenza MIT del progetto](../LICENSE) copre il codice originale. I pacchetti NuGet sono prevalentemente MIT. I pacchetti xUnit, inclusa la libreria delle astrazioni, sono Apache-2.0 e servono alla suite di test. In caso di distribuzione di componenti di terze parti, conservare licenze, copyright, attribuzioni e gli eventuali file NOTICE pertinenti. [Licenza xUnit Abstractions](https://github.com/xunit/abstractions.xunit/blob/main/license.txt)
+
+Le dipendenze native `Microsoft.Data.SqlClient.SNI.runtime` e `Microsoft.Identity.Client.NativeInterop` riportano condizioni separate nei file di licenza dei pacchetti. La release distribuisce sorgenti e istruzioni Compose. I pacchetti e le immagini di base vengono acquisiti dai canali ufficiali durante la preparazione locale. Verificare le condizioni di ridistribuzione prima di allegare binari, archivi o immagini precompilate.
+
+La build pubblica Zensical include `assets/javascripts/LICENSE` con le attribuzioni del bundle, comprese le licenze MIT, Apache-2.0 e W3C. Conservare il file nell’artefatto Pages. Le dipendenze Python sono strumenti di build. `pathspec` usa MPL-2.0 e resta nell’ambiente del generatore.

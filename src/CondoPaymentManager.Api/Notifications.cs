@@ -14,20 +14,22 @@ internal static class Notifications
     {
         app.MapHub<NotificationHub>(HubPath, options => options.CloseOnAuthenticationExpiration = true)
             .RequireAuthorization(ApiAuthentication.AdministratorPolicy);
-        app.MapGet("/api/notifications", async (int? offset, HttpContext context, INotificationStore store,
+        app.MapGet("/api/notifications", async (int? offset, Guid? after, HttpContext context, INotificationStore store,
             CancellationToken cancellationToken) =>
         {
-            if (offset is < 0 or > int.MaxValue - PageSize)
+            if (offset is < 0 or > int.MaxValue - PageSize || (offset is not null && after is not null))
             {
                 return Results.Problem(statusCode: 400, title: "Posizione delle notifiche non valida.");
             }
 
             context.Response.Headers.CacheControl = "no-store";
             var userId = ApiAuthentication.GetSubject(context.User);
-            var items = await store.ListAsync(userId, offset ?? 0, PageSize + 1, cancellationToken);
+            var items = await store.ListAsync(userId, offset ?? 0, PageSize + 1, cancellationToken, after);
             var unreadCount = await store.CountUnreadAsync(userId, cancellationToken);
+            var hasMore = items.Length > PageSize;
             return Results.Ok(new NotificationPage(items.Take(PageSize).Select(NotificationResponse.From).ToArray(),
-                items.Length > PageSize ? (offset ?? 0) + PageSize : null, unreadCount));
+                hasMore && after is null ? (offset ?? 0) + PageSize : null, unreadCount,
+                hasMore ? items[PageSize - 1].Id : null));
         })
             .WithTags("Notifiche")
             .Produces<NotificationPage>()
@@ -87,5 +89,5 @@ internal sealed record NotificationResponse(Guid Id, Guid PaymentId, Guid Invoic
         new(item.Id, item.PaymentId, item.InvoiceId, item.Message, item.Status.ToString(), item.CreatedAt, item.ReadAt);
 }
 
-internal sealed record NotificationPage(NotificationResponse[] Items, int? NextOffset, int UnreadCount);
+internal sealed record NotificationPage(NotificationResponse[] Items, int? NextOffset, int UnreadCount, Guid? NextCursor);
 internal sealed record NotificationReadResponse(Guid Id, DateTimeOffset ReadAt);

@@ -86,6 +86,6 @@ Usa un database dimostrativo migrato, condiviso tra API e worker, con una sola n
 
 ## Notifiche
 
-La cartella **End-to-End** verifica che `GET /api/notifications` restituisca una sola notifica di autorizzazione per la disposizione appena approvata anche dopo il retry. Le pagine contengono fino a 50 risultati dal più recente e il valore `nextOffset` da passare come parametro `offset` per continuare. `nextOffset` vale `null` a fine elenco. La prova con `offset=-1` attende HTTP 400. Per la consegna in tempo reale, usa le due sessioni browser della [traccia demo](../../notes/demo.md).
+La cartella **End-to-End** verifica che `GET /api/notifications` restituisca una sola notifica di autorizzazione per la disposizione appena approvata anche dopo il retry. Le pagine contengono fino a 50 risultati dal più recente. Per continuare, passa `nextCursor` come parametro `after`. Il cursore vale `null` a fine elenco. La modalità `offset` rimane disponibile per i client esistenti e la prova con `offset=-1` attende HTTP 400. I due parametri sono alternativi. Per la consegna in tempo reale, usa le due sessioni browser della [traccia demo](../../notes/demo.md).
 
 La sequenza segna la notifica come letta tramite `PUT /api/notifications/{id}/read` e verifica che lo storico restituisca lo stesso `readAt`. Il campo `unreadCount` conta tutte le notifiche da leggere dell’utente. Per verificare l’idempotenza, confronta il timestamp della prima risposta con quello di un secondo invio dello stesso PUT.

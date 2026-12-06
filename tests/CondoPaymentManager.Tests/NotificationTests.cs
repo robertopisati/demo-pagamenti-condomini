@@ -156,6 +156,46 @@ public sealed class NotificationTests
     }
 
     [SqlServerFact]
+    public async Task HistoryCursorKeepsItsBoundaryWhenNewNotificationsArrive()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var cancellationToken = deadline.Token;
+        using var app = OpenApp(database.ConnectionString);
+        using var client = RestApiTests.CreateHttpsClient(app);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthenticationTests.CreateToken("valid"));
+        var payment = await ApproveAsync(database, cancellationToken);
+        await using var writer = database.Open();
+        var timestamp = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var originalIds = new HashSet<Guid>();
+        for (var index = 0; index < 52; index++)
+        {
+            originalIds.Add(await AddNoticeAsync(writer, payment.Id, timestamp, cancellationToken));
+        }
+
+        var first = (await client.GetFromJsonAsync<NotificationPage>("/api/notifications", cancellationToken))!;
+        Assert.Equal(50, first.Items.Length);
+        Assert.Equal(first.Items[^1].Id, first.NextCursor);
+        var inserted = await AddNoticeAsync(writer, payment.Id, DateTimeOffset.UtcNow.AddMinutes(1), cancellationToken);
+
+        var shifted = (await client.GetFromJsonAsync<NotificationPage>("/api/notifications?offset=50", cancellationToken))!;
+        Assert.Equal(first.Items[^1].Id, shifted.Items[0].Id);
+
+        var next = (await client.GetFromJsonAsync<NotificationPage>(
+            $"/api/notifications?after={first.NextCursor}", cancellationToken))!;
+        Assert.Equal(3, next.Items.Length);
+        Assert.Null(next.NextCursor);
+        Assert.Empty(first.Items.Select(item => item.Id).Intersect(next.Items.Select(item => item.Id)));
+        Assert.True(originalIds.IsSubsetOf(first.Items.Concat(next.Items).Select(item => item.Id)));
+        Assert.DoesNotContain(next.Items, item => item.Id == inserted);
+
+        var refreshed = (await client.GetFromJsonAsync<NotificationPage>("/api/notifications", cancellationToken))!;
+        Assert.Equal(inserted, refreshed.Items[0].Id);
+        using var ambiguous = await client.GetAsync($"/api/notifications?offset=0&after={first.NextCursor}", cancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, ambiguous.StatusCode);
+    }
+
+    [SqlServerFact]
     public async Task OutOfOrderCommitAndRollbackAreHandledByRepeatedPendingQueries()
     {
         await using var database = await TestDatabase.CreateAsync();

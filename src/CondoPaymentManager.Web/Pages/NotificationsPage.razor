@@ -34,7 +34,7 @@
         </li>
     }
 </ul>
-@if (Notifications.NextOffset is not null)
+@if (Notifications.NextCursor is not null)
 {
     <button type="button" @onclick="LoadOlderAsync" disabled="@Busy">Mostra altre notifiche</button>
 }

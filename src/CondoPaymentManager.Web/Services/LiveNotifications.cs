@@ -7,7 +7,7 @@ namespace CondoPaymentManager.Web.Services;
 
 public sealed record Notice(Guid Id, Guid PaymentId, Guid InvoiceId, string Message, string Status, DateTimeOffset CreatedAt,
     DateTimeOffset? ReadAt);
-public sealed record NotificationPage(Notice[] Items, int? NextOffset, int UnreadCount);
+public sealed record NotificationPage(Notice[] Items, Guid? NextCursor, int UnreadCount);
 public sealed record NoticeRead(Guid Id, DateTimeOffset ReadAt);
 
 public sealed class LiveNotifications : IAsyncDisposable
@@ -25,7 +25,7 @@ public sealed class LiveNotifications : IAsyncDisposable
     private bool started;
     private bool refreshPending;
     private bool refreshing;
-    private int loadedOffset;
+    private Guid? historyBoundary;
 
     public LiveNotifications(DemoSession session, PaymentApi api, NavigationManager navigation, ILogger<LiveNotifications> logger)
     {
@@ -39,7 +39,7 @@ public sealed class LiveNotifications : IAsyncDisposable
     public event Action<Notice?>? Invalidated;
     public IEnumerable<Notice> Items => notices.Values.OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id);
     public int UnreadCount { get; private set; }
-    public int? NextOffset { get; private set; }
+    public Guid? NextCursor { get; private set; }
     public string? ReadError { get; private set; }
     public Notice? Latest { get; private set; }
     public bool Connected { get; private set; }
@@ -110,13 +110,13 @@ public sealed class LiveNotifications : IAsyncDisposable
         await historyGate.WaitAsync(cancellationToken);
         try
         {
-            if (NextOffset is int offset)
+            if (NextCursor is Guid cursor)
             {
-                var page = await api.NotificationsAsync(offset, cancellationToken);
+                var page = await api.NotificationsAsync(cursor, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 Merge(page);
-                loadedOffset = offset;
-                NextOffset = page.NextOffset;
+                historyBoundary = page.Items.LastOrDefault()?.Id ?? historyBoundary;
+                NextCursor = page.NextCursor;
                 Changed?.Invoke();
             }
         }
@@ -143,8 +143,8 @@ public sealed class LiveNotifications : IAsyncDisposable
         readIds.Clear();
         refreshPending = false;
         UnreadCount = 0;
-        NextOffset = null;
-        loadedOffset = 0;
+        NextCursor = null;
+        historyBoundary = null;
         ReadError = null;
         Latest = null;
         Connected = false;
@@ -328,29 +328,24 @@ public sealed class LiveNotifications : IAsyncDisposable
         await historyGate.WaitAsync(cancellationToken);
         try
         {
-            var previouslyLoaded = reloadLoadedPages ? notices.Keys.ToHashSet() : null;
-            var offset = 0;
+            var boundary = historyBoundary;
+            Guid? cursor = null;
+            NotificationPage page;
             do
             {
-                var page = await api.NotificationsAsync(offset, cancellationToken);
+                page = await api.NotificationsAsync(cursor, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 Merge(page);
-                previouslyLoaded?.ExceptWith(page.Items.Select(item => item.Id));
-                if (offset >= loadedOffset || page.NextOffset is null)
-                {
-                    NextOffset = page.NextOffset;
-                }
-
-                offset = page.NextOffset ?? 0;
+                cursor = page.NextCursor;
             }
-            while (reloadLoadedPages && offset > 0 && offset <= loadedOffset);
+            while (reloadLoadedPages && cursor is not null && boundary is Guid lastLoaded &&
+                !page.Items.Any(item => item.Id == lastLoaded));
 
-            if (previouslyLoaded is not null)
+            // A live refresh only reads the head. It must not move an established history cursor.
+            if (reloadLoadedPages || boundary is null || page.Items.Any(item => item.Id == boundary))
             {
-                foreach (var id in previouslyLoaded)
-                {
-                    notices.Remove(id);
-                }
+                historyBoundary = page.Items.LastOrDefault()?.Id ?? boundary;
+                NextCursor = page.NextCursor;
             }
 
             if (Latest is { } banner && notices.Values.Any(item =>

@@ -28,8 +28,9 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
     public Task<PaymentItem[]> PaymentsAsync() => SendAsync<PaymentItem[]>(HttpMethod.Get, "payments");
     public Task<PaymentItem> PaymentAsync(Guid id) => SendAsync<PaymentItem>(HttpMethod.Get, $"payments/{id}");
     public Task<PaymentHistoryItem[]> HistoryAsync(Guid id) => SendAsync<PaymentHistoryItem[]>(HttpMethod.Get, $"payments/{id}/events");
-    public Task<NotificationPage> NotificationsAsync(int offset = 0, CancellationToken cancellationToken = default) =>
-        SendAsync<NotificationPage>(HttpMethod.Get, $"notifications?offset={offset}", cancellationToken: cancellationToken);
+    public Task<NotificationPage> NotificationsAsync(Guid? after, CancellationToken cancellationToken) =>
+        SendAsync<NotificationPage>(HttpMethod.Get, after is Guid cursor ? $"notifications?after={cursor:D}" : "notifications",
+            cancellationToken: cancellationToken);
     public Task<NoticeRead> ReadNotificationAsync(Guid id, CancellationToken cancellationToken) =>
         SendAsync<NoticeRead>(HttpMethod.Put, $"notifications/{id}/read", cancellationToken: cancellationToken);
 
