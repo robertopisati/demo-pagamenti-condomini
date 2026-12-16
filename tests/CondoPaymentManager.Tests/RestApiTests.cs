@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -94,8 +95,10 @@ public sealed class RestApiTests
         var saveGate = new ConcurrentApprovalGate();
         await using var firstApp = OpenApi(database.ConnectionString, saveGate, provision: true);
         await using var secondApp = OpenApi(database.ConnectionString, saveGate, provision: true);
-        using var firstClient = await SignInAsync(firstApp);
-        using var secondClient = await SignInAsync(secondApp);
+        using var setup = CreateHttpsClient(firstApp);
+        var codes = (await MfaTests.EnrollAsync(setup)).RecoveryCodes;
+        using var firstClient = await SignInAsync(firstApp, codes[0]);
+        using var secondClient = await SignInAsync(secondApp, codes[1]);
         var request = await ReadSeedRequestAsync(firstClient);
         using var registration = await firstClient.PostAsJsonAsync("/api/invoices", request);
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
@@ -199,10 +202,27 @@ public sealed class RestApiTests
     internal static HttpClient CreateHttpsClient(WebApplicationFactory<Program> factory) =>
         factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
-    private static async Task<HttpClient> SignInAsync(WebApplicationFactory<Program> factory)
+    internal const string Email = "admin@condopaymentmanager.test";
+    internal static readonly string EnrollmentCode = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private static readonly string ReplayKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    private static readonly string Ring = CreateRing();
+
+    private static string CreateRing()
+    {
+        var directory = Directory.CreateTempSubdirectory("condo-mfa-");
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest("CN=Test", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(1));
+        File.WriteAllBytes(Path.Combine(directory.FullName, "test.pfx"), certificate.Export(X509ContentType.Pfx, TestPassword));
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => directory.Delete(recursive: true);
+        return directory.FullName;
+    }
+
+    private static async Task<HttpClient> SignInAsync(WebApplicationFactory<Program> factory, string? recoveryCode = null)
     {
         var client = CreateHttpsClient(factory);
-        using var response = await client.PostAsJsonAsync("/api/auth/login", new { UserName = "demo-admin", Password = TestPassword });
+        recoveryCode ??= (await MfaTests.EnrollAsync(client)).RecoveryCodes[0];
+        using var response = await client.PostAsJsonAsync("/api/auth/login", new { Email, Password = TestPassword, recoveryCode });
         response.EnsureSuccessStatusCode();
         using var token = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
@@ -211,7 +231,7 @@ public sealed class RestApiTests
     }
 
     internal static WebApplicationFactory<Program> OpenApi(string connectionString, IInterceptor? interceptor = null,
-        bool provision = false, bool useLocalDemoPassword = false, bool resetLocalDemoPassword = false) =>
+        bool provision = false) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
@@ -222,13 +242,13 @@ public sealed class RestApiTests
                     ["ConnectionStrings:CondoPaymentManager"] = connectionString,
                     ["Authentication:SigningKey"] = Convert.ToBase64String(TestSigningKey),
                     ["Authentication:DemoPassword"] = provision ? TestPassword : null,
-                    ["Authentication:ResetLocalDemoPassword"] = resetLocalDemoPassword.ToString(),
+                    [$"Authentication:EnrollmentCodes:{DemoUser.AdministratorId:D}"] = EnrollmentCode,
+                    ["Authentication:ReplayKey"] = ReplayKey,
+                    ["Authentication:KeyRing"] = Ring,
+                    ["Authentication:ProtectionCertificate"] = Path.Combine(Ring, "test.pfx"),
+                    ["Authentication:ProtectionPassword"] = TestPassword,
                     ["Logging:EventLog:LogLevel:Default"] = "None",
                 };
-                if (!useLocalDemoPassword)
-                {
-                    settings["Authentication:LocalDemoPassword"] = null;
-                }
 
                 configuration.AddInMemoryCollection(settings);
             });

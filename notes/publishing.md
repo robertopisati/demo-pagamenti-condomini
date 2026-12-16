@@ -57,7 +57,7 @@ essere versionati: vengono prodotti direttamente dalla pipeline.
 
 Il workflow `Application` usa il job `.NET build and SQL Server tests` su PR verso `main`, push su `main` e avvii manuali. Il ripristino esegue l’audit NuGet per dipendenze dirette e transitive. Un advisory o un errore di accesso ai dati dell’audit fa fallire il controllo. Seguono build Release e test xUnit con SQL Server reale.
 
-Lo stesso job prepara un secondo progetto Compose con credenziali effimere, compila le immagini web e Worker dai sorgenti e avvia l’applicazione dopo le migrazioni. La prova verifica Blazor, HTTPS con il certificato generato, login e passaggio di una fattura da approvata a eseguita tramite Worker CLI. I progetti e i volumi del runner sono isolati per esecuzione. Le immagini restano locali al runner.
+Lo stesso job prepara un secondo progetto Compose con credenziali effimere, compila le immagini web e Worker dai sorgenti e avvia l’applicazione dopo le migrazioni. La prova verifica Blazor, HTTPS con il certificato generato, attivazione di Authenticator, ricreazione del container web, login con un nuovo TOTP e passaggio di una fattura da approvata a eseguita tramite Worker CLI. I progetti e i volumi del runner sono isolati per esecuzione. Le immagini restano locali al runner.
 
 Il ruleset **Protect main** richiede `build` e `.NET build and SQL Server tests` da GitHub Actions. Richiede anche che il branch della PR sia aggiornato rispetto a `main`. Il job `deploy` pubblica Pages dopo il merge e resta fuori dai controlli richiesti per integrarlo.
 

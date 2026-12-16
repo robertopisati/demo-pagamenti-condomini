@@ -8,6 +8,10 @@
 | M | Milestone: tappa verificabile del lavoro interno di sviluppo. |
 | ADR | Architecture Decision Record: decisione architetturale, alternative, motivazioni e conseguenze. |
 | API / REST | Interfaccia applicativa / stile di comunicazione HTTP tra client e server. |
+| MFA / 2FA | Autenticazione con più fattori. Nel PoC si usano la password e un secondo fattore obbligatorio. |
+| TOTP | Codice monouso calcolato a partire da una chiave condivisa e dall’ora corrente. |
+| Replay | Riuso di un codice già accettato mentre sarebbe ancora temporalmente valido. |
+| JWT | Token firmato che attesta l’identità e il completamento della verifica a due fattori. |
 | ORM | Object-Relational Mapping: accesso ai dati relazionali attraverso oggetti; qui EF Core. |
 | CLI / Worker | Interfaccia a riga di comando / processo che esegue attività differite. |
 | Mock | Implementazione simulata di una dipendenza esterna. |

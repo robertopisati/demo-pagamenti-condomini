@@ -14,7 +14,7 @@ Durata indicativa 10–15 minuti, con ambiente preparato prima della presentazio
    docker @demoCompose ps -a
    ```
 
-3. Apri il portale in una sessione desktop e in un secondo profilo browser con viewport mobile. Tieni disponibile la password locale di `demo-admin` da `.demo/compose.env`. Verifica che il database della demo non contenga disposizioni già dovute prima delle prove.
+3. Apri il portale in una sessione desktop e in un secondo profilo browser con viewport mobile. Prima della presentazione configura Authenticator e custodisci i codici di recupero. Usa `admin@condopaymentmanager.test`, la password locale e un TOTP distinto per ciascuna sessione. Attendi il cambio di codice tra desktop e mobile. Non mostrare QR o segreti. Verifica che il database della demo non contenga disposizioni già dovute prima delle prove.
 
 ## Sequenza da mostrare
 
@@ -46,7 +46,7 @@ Per ripetere da seed pulito, arresta il progetto precedente con `down` e scegli 
 |---|---|
 | F01–F03 | Anagrafiche, registrazione, approvazione e richieste ripetute con Postman. Rollback e approvazioni concorrenti con xUnit su SQL Server. |
 | F04, F06, F07 | Due sessioni mostrano successo, rifiuto ed esito incerto. Il Worker ripete il batch e riconcilia. Il registro mock conferma una sola transazione per ciascun pagamento riconciliato o verificato dopo la riesecuzione. |
-| F05, F08 | Login HTTPS in due profili indipendenti, aggiornamenti SignalR, recupero REST mobile e lettura condivisa. La suite xUnit copre JWT scaduti e permessi insufficienti. |
+| F05, F08 | Login HTTPS con TOTP distinti in due profili indipendenti, aggiornamenti SignalR, recupero REST mobile e lettura condivisa. La suite xUnit copre il riuso dei codici, i JWT scaduti o privi di attestazione MFA e i permessi insufficienti. |
 | NF01–NF04, NF08 | Compose da volume nuovo, riavvio e conservazione di stato, storico e notifiche. CI con audit NuGet, build Release, xUnit su SQL Server e prova Compose. |
 | NF05–NF07 | Viewport desktop e mobile in Chrome, architettura a monolite modulare e validazione server-side delle operazioni. |
 

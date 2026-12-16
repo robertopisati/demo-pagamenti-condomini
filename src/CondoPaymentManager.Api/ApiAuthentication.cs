@@ -6,8 +6,8 @@ using CondoPaymentManager.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 namespace CondoPaymentManager.Api;
@@ -22,12 +22,17 @@ internal static class ApiAuthentication
     {
         services.AddIdentityCore<ApplicationUser>(options =>
         {
+            options.User.RequireUniqueEmail = true;
             options.Password.RequiredLength = 12;
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
         })
             .AddEntityFrameworkStores<PaymentDbContext>()
-            .AddSignInManager();
+            .AddSignInManager()
+            .AddTokenProvider<AuthenticatorTokenProvider<ApplicationUser>>(TokenOptions.DefaultAuthenticatorProvider);
+        services.AddSingleton<MfaProtection>();
+        services.AddScoped<IUserStore<ApplicationUser>, ProtectedUserStore>();
+        services.AddScoped<MfaAuthentication>();
 
         services.AddSingleton(provider => JwtIssuer.FromConfiguration(
             provider.GetRequiredService<IConfiguration>(), provider.GetRequiredService<TimeProvider>()));
@@ -56,7 +61,8 @@ internal static class ApiAuthentication
                     },
                     OnTokenValidated = context =>
                     {
-                        if (context.Principal is null || !TryGetSubject(context.Principal, out _))
+                        if (context.Principal?.HasClaim("amr", "mfa") != true ||
+                            !TryGetSubject(context.Principal, out _))
                         {
                             context.Fail("Invalid subject.");
                         }
@@ -93,90 +99,59 @@ internal static class ApiAuthentication
     internal static Guid GetSubject(ClaimsPrincipal principal) =>
         Guid.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
 
-    internal static void MapAuthentication(this WebApplication app) =>
-        app.MapPost("/api/auth/login", LoginAsync)
-            .AllowAnonymous()
-            .RequireRateLimiting(LoginRateLimit)
-            .WithTags("Autenticazione")
-            .WithSummary("Accedi con l'account dimostrativo")
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests);
-
-    private static async Task<Results<Ok<AccessTokenResponse>, ProblemHttpResult>> LoginAsync(
-        LoginRequest request, HttpContext context, UserManager<ApplicationUser> users,
-        SignInManager<ApplicationUser> signIn, JwtIssuer issuer)
+    internal static void MapAuthentication(this WebApplication app)
     {
-        context.Response.Headers.CacheControl = "no-store";
-        if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 256 ||
-            string.IsNullOrEmpty(request.Password) || request.Password.Length > 256)
-        {
-            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Credenziali non valide.");
-        }
-
-        var user = await users.FindByNameAsync(request.UserName);
-        if (user is null || !(await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true)).Succeeded)
-        {
-            return TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Accesso non riuscito.");
-        }
-
-        return TypedResults.Ok(issuer.Issue(user.Id));
+        var group = app.MapGroup("/api/auth").AllowAnonymous().RequireRateLimiting(LoginRateLimit)
+            .WithTags("Autenticazione");
+        group.MapPost("/login", (LoginRequest request, MfaAuthentication service) => service.LoginAsync(request))
+            .Produces<AccessTokenResponse>().WithSummary("Accedi con due fattori");
+        group.MapPost("/enrollment/start", (StartRequest request, MfaAuthentication service) => service.StartAsync(request))
+            .Produces<EnrollmentResponse>().WithSummary("Configura Authenticator");
+        group.MapPost("/enrollment/confirm", (ConfirmRequest request, MfaAuthentication service) => service.ConfirmAsync(request))
+            .Produces<RecoveryResponse>().WithSummary("Attiva Authenticator e genera i codici di recupero");
+        group.ProducesProblem(400).ProducesProblem(401).ProducesProblem(429);
     }
 
     internal static async Task ProvisionDemoAdministratorAsync(this WebApplication app)
     {
-        // Validate signing configuration before accepting requests.
         _ = app.Services.GetRequiredService<JwtIssuer>();
-        var localPassword = app.Environment.IsDevelopment()
-            ? app.Configuration["Authentication:LocalDemoPassword"]
-            : null;
         var password = app.Configuration["Authentication:DemoPassword"];
-        var useLocalPassword = string.IsNullOrEmpty(password) && !string.IsNullOrEmpty(localPassword);
-        if (useLocalPassword)
-        {
-            password = localPassword;
-        }
-
-        if (string.IsNullOrEmpty(password))
-        {
-            return;
-        }
-
+        if (string.IsNullOrEmpty(password)) return;
         if (password.Length > 256)
         {
             throw new InvalidOperationException("The demo administrator password must have at most 256 characters.");
         }
 
-        await using var scope = app.Services.CreateAsyncScope();
+        const string email = "admin@condopaymentmanager.test";
+        using var scope = app.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var existing = await users.FindByIdAsync(DemoUser.AdministratorId.ToString());
-        if (existing is not null)
+        var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var user = await db.Users.FromSqlInterpolated(
+            $"SELECT * FROM AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {DemoUser.AdministratorId}").SingleOrDefaultAsync();
+        if (user is null)
         {
-            if (useLocalPassword && app.Configuration.GetValue<bool>("Authentication:ResetLocalDemoPassword"))
+            user = new ApplicationUser { Id = DemoUser.AdministratorId, UserName = DemoUserName, Email = email };
+            EnsureProvisioned(await users.CreateAsync(user, password));
+        }
+        else if (user.Email is null)
+        {
+            EnsureProvisioned(await users.SetEmailAsync(user, email));
+            // M3bis shipped this public Development fallback. Never accept it as a new password.
+            if (await users.CheckPasswordAsync(user, "amministratore"))
             {
-                var hasher = users.PasswordHasher;
-                existing.PasswordHash = hasher.HashPassword(existing, password);
-                existing.SecurityStamp = Guid.NewGuid().ToString();
-                existing.AccessFailedCount = 0;
-                existing.LockoutEnd = null;
-                EnsureProvisioned(await users.UpdateAsync(existing));
+                EnsureProvisioned(await users.ChangePasswordAsync(user, "amministratore", password));
             }
-
-            return;
         }
 
-        var user = new ApplicationUser
+        // Also check a pending key so a missing key ring cannot strand an unfinished enrollment.
+        var authenticatorKey = await users.GetAuthenticatorKeyAsync(user);
+        if (user.TwoFactorEnabled && string.IsNullOrEmpty(authenticatorKey))
         {
-            Id = DemoUser.AdministratorId,
-            UserName = DemoUserName,
-        };
-        if (useLocalPassword)
-        {
-            // Only the public Development credential bypasses password complexity validation.
-            user.PasswordHash = users.PasswordHasher.HashPassword(user, password);
+            throw new InvalidOperationException("Restore the MFA key material before starting the API.");
         }
 
-        EnsureProvisioned(useLocalPassword ? await users.CreateAsync(user) : await users.CreateAsync(user, password));
+        await transaction.CommitAsync();
     }
 
     private static void EnsureProvisioned(IdentityResult result)
@@ -189,5 +164,4 @@ internal static class ApiAuthentication
     }
 }
 
-internal sealed record LoginRequest(string? UserName, string? Password);
 internal sealed record AccessTokenResponse(string AccessToken, string TokenType, int ExpiresIn);

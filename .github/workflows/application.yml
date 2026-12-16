@@ -54,7 +54,7 @@ jobs:
           pwsh -NoProfile -File scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense
           while IFS= read -r line; do
             case "${line%%=*}" in
-              MSSQL_SA_PASSWORD|DEMO_ADMIN_PASSWORD|DEMO_SIGNING_KEY|DEMO_CERT_PASSWORD)
+              MSSQL_SA_PASSWORD|DEMO_ADMIN_PASSWORD|DEMO_SIGNING_KEY|DEMO_CERT_PASSWORD|DEMO_REPLAY_KEY|DEMO_ENROLLMENT_CODE|DEMO_PROTECTION_PASSWORD)
                 echo "::add-mask::${line#*=}"
                 ;;
             esac

@@ -7,27 +7,22 @@ headers:
 body:
   type: json
   content: |-
-    {
-      "userName": {{demoUserNameJson}},
-      "password": {{demoPasswordJson}}
-    }
+    {{loginBody}}
 auth:
   type: noauth
 scripts:
   - type: beforeRequest
     code: |-
       pm.environment.unset("accessToken");
-      const userName = pm.environment.get("demoUserName");
+      const email = pm.environment.get("demoEmail");
       const password = pm.environment.get("demoPassword");
-      if (!userName || !password) {
-          pm.test("Valorizzare demoUserName e demoPassword nell'ambiente Local", () => {
-              pm.expect(Boolean(userName && password)).to.equal(true);
-          });
+      const totp = pm.environment.get("totp");
+      const recoveryCode = pm.environment.get("recoveryCode");
+      if (!email || !password || Boolean(totp) === Boolean(recoveryCode)) {
+          pm.test("Servono email, password e un solo secondo fattore", () => pm.expect.fail("Verifica Local"));
           pm.execution.skipRequest();
-      } else {
-          pm.variables.set("demoUserNameJson", JSON.stringify(userName));
-          pm.variables.set("demoPasswordJson", JSON.stringify(password));
       }
+      pm.variables.set("loginBody", JSON.stringify({email, password, ...(totp ? {totp} : {recoveryCode})}));
     language: text/javascript
   - type: afterResponse
     code: |-
@@ -39,6 +34,9 @@ scripts:
           pm.expect(data.expiresIn).to.equal(900);
           pm.expect(pm.response.headers.get("Cache-Control")).to.include("no-store");
           pm.environment.set("accessToken", data.accessToken);
+          pm.variables.set("authenticatedThisRun", true);
+          pm.environment.unset("totp");
+          pm.environment.unset("recoveryCode");
       });
     language: text/javascript
 order: 1000

@@ -5,18 +5,27 @@ using System.Text.Json;
 
 namespace CondoPaymentManager.Web.Services;
 
+public sealed record Enrollment(string Key, string Ticket);
+public sealed record Recovery(string[] RecoveryCodes);
+
 public sealed class PaymentApi(HttpClient http, DemoSession session)
 {
-    public async Task LoginAsync(string userName, string password)
+    public Task<Enrollment> StartAsync(string email, string password, string enrollmentCode) =>
+        SendAsync<Enrollment>(HttpMethod.Post, "auth/enrollment/start", new { email, password, enrollmentCode }, false);
+
+    public Task<Recovery> ConfirmAsync(string email, string ticket, string totp) =>
+        SendAsync<Recovery>(HttpMethod.Post, "auth/enrollment/confirm", new { email, ticket, totp }, false);
+
+    public async Task LoginAsync(string email, string password, string? totp, string? recoveryCode)
     {
-        var response = await SendAsync<LoginResponse>(HttpMethod.Post, "auth/login", new { userName, password }, authenticate: false);
+        var response = await SendAsync<LoginResponse>(HttpMethod.Post, "auth/login", new { email, password, totp, recoveryCode }, authenticate: false);
         if (string.IsNullOrWhiteSpace(response.AccessToken) || response.ExpiresIn <= 0 ||
             !string.Equals(response.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase))
         {
             throw new ApiException("La risposta di accesso non è valida.");
         }
 
-        session.Start(userName, response);
+        session.Start(email, response);
     }
 
     public Task<CondoItem[]> CondosAsync() => SendAsync<CondoItem[]>(HttpMethod.Get, "condos");
@@ -71,7 +80,7 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
                 var message = response.StatusCode switch
                 {
                     HttpStatusCode.Forbidden => "Non hai i permessi per questa operazione.",
-                    HttpStatusCode.Unauthorized => "Accesso non riuscito. Verifica le credenziali.",
+                    HttpStatusCode.Unauthorized => "Accesso non riuscito. Verifica i dati e usa un codice nuovo. Se il problema persiste, attendi cinque minuti.",
                     HttpStatusCode.TooManyRequests => "Troppi tentativi. Attendi prima di riprovare.",
                     >= HttpStatusCode.InternalServerError => "Il servizio non è disponibile. Riprova più tardi.",
                     _ => problem?.Title ?? "Non è stato possibile completare l’operazione.",

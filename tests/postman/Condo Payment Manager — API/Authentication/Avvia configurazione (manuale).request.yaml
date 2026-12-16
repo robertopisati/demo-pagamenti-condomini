@@ -1,0 +1,33 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/enrollment/start"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {{setupBody}}
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      const email = pm.environment.get("demoEmail");
+      const password = pm.environment.get("demoPassword");
+      const enrollmentCode = pm.environment.get("enrollmentCode");
+      if (!enrollmentCode || pm.environment.get("enrollmentTicket")) pm.execution.skipRequest();
+      pm.variables.set("setupBody", JSON.stringify({email, password, enrollmentCode}));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Configurazione protetta senza JWT", () => {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.headers.get("Cache-Control")).to.include("no-store");
+          const data = pm.response.json();
+          pm.expect(data).not.to.have.property("accessToken");
+          pm.expect(Boolean(data.key && data.ticket)).to.equal(true);
+          pm.environment.set("enrollmentTicket", data.ticket);
+          pm.environment.unset("enrollmentCode");
+      });
+    language: text/javascript
+order: 5000

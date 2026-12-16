@@ -35,6 +35,7 @@ internal sealed class JwtIssuer(string issuer, string audience, SymmetricSecurit
             Audience = audience,
             Subject = new ClaimsIdentity([
                 new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
+                new Claim("amr", "mfa"),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             ]),
             IssuedAt = now,

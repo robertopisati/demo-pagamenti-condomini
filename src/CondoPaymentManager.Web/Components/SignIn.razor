@@ -1,45 +1,126 @@
+@using QRCoder
 @inject PaymentApi Api
 @inject DemoSession Session
 @inject NavigationManager Navigation
 
-<PageTitle>Accedi · Condo Payment Manager</PageTitle>
+<PageTitle>@Title · Condo Payment Manager</PageTitle>
 <section class="login panel">
-    <h1>Accedi</h1>
-    <p>Usa il tuo account dimostrativo per gestire fatture e pagamenti.</p>
+    <h1>@Title</h1>
     @if (Session.Expired)
     {
         <p class="notice" role="status">La sessione è scaduta. Accedi di nuovo per continuare.</p>
     }
-    <EditForm Model="credentials" OnValidSubmit="SubmitAsync">
-        <DataAnnotationsValidator />
-        <label for="username">Nome utente</label>
-        <InputText id="username" @bind-Value="credentials.UserName" autocomplete="username" required maxlength="256" />
-        <label for="password">Password</label>
-        <InputText id="password" @bind-Value="credentials.Password" type="password" autocomplete="current-password" required maxlength="256" />
-        @if (error is not null)
+    @if (recovery is not null)
+    {
+        <p role="status">Authenticator attivato. Salva questi codici in un luogo sicuro. Ciascuno vale una sola volta e non verrà mostrato di nuovo.</p>
+        <ul class="recovery">
+            @foreach (var item in recovery.RecoveryCodes)
+            {
+                <li><code>@item</code></li>
+            }
+        </ul>
+        <button class="primary" @onclick="() => ChangeMode(Mode.Login)">Ho salvato i codici, vai al login</button>
+    }
+    else
+    {
+        <form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            @if (enrollment is null)
+            {
+                <label for="username">Email</label>
+                <input id="username" @bind="email" type="email" autocomplete="username" required maxlength="256" />
+                <label for="password">Password</label>
+                <input id="password" @bind="password" type="password" autocomplete="current-password" required maxlength="256" />
+            }
+            else
+            {
+                <p role="status">Scansiona il QR con Authenticator o inserisci la chiave manualmente. Conferma entro cinque minuti.</p>
+                <img class="qr" src="@qr" alt="QR di configurazione di Authenticator" />
+                <p>Chiave manuale<br /><code class="secret">@enrollment.Key</code></p>
+            }
+            @if (mode == Mode.Start || mode == Mode.Recovery)
+            {
+                <label for="code">@(mode == Mode.Start ? "Codice di configurazione iniziale" : "Codice di recupero monouso")</label>
+                <input id="code" @bind="code" type="password" autocomplete="off" required maxlength="256" />
+            }
+            else
+            {
+                <label for="code">Codice Authenticator</label>
+                <input id="code" @bind="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="16" aria-describedby="hint" />
+                <small id="hint">Usa un nuovo codice a 6 cifre per ogni accesso, anche da un altro dispositivo.</small>
+            }
+            @if (error is not null)
+            {
+                <p class="error" role="alert">@error</p>
+            }
+            <button class="primary" disabled="@busy" type="submit">@(busy ? "Verifica in corso…" : mode == Mode.Start ? "Mostra QR" : mode == Mode.Confirm ? "Attiva Authenticator" : "Accedi")</button>
+        </form>
+        @if (mode == Mode.Login)
         {
-            <p class="error" role="alert">@error</p>
+            <button disabled="@busy" @onclick="() => ChangeMode(Mode.Recovery)">Usa un codice di recupero</button>
+            <button disabled="@busy" @onclick="() => ChangeMode(Mode.Start)">Configura Authenticator</button>
         }
-        <button class="primary" disabled="@busy" type="submit">@(busy ? "Accesso in corso…" : "Accedi")</button>
-    </EditForm>
+        else
+        {
+            <button disabled="@busy" @onclick="() => ChangeMode(Mode.Login)">Torna al login</button>
+        }
+    }
 </section>
 
 @code {
     [Parameter] public bool OpenDashboard { get; set; }
-    private readonly Credentials credentials = new();
+    private enum Mode { Login, Recovery, Start, Confirm }
+    private Mode mode;
+    private string email = "admin@condopaymentmanager.test";
+    private string password = "";
+    private string code = "";
     private string? error;
+    private string? qr;
+    private Enrollment? enrollment;
+    private Recovery? recovery;
     private bool busy;
+    private string Title => recovery is not null ? "Codici di recupero" : mode switch
+    {
+        Mode.Start or Mode.Confirm => "Configura Authenticator",
+        Mode.Recovery => "Accesso con recupero",
+        _ => "Accedi",
+    };
+
+    private void ChangeMode(Mode next)
+    {
+        mode = next;
+        password = code = "";
+        error = qr = null;
+        enrollment = null;
+        recovery = null;
+    }
 
     private async Task SubmitAsync()
     {
         if (busy) return;
-
         busy = true;
         error = null;
         try
         {
-            await Api.LoginAsync(credentials.UserName, credentials.Password);
-            if (OpenDashboard) Navigation.NavigateTo("app", replace: true);
+            if (mode == Mode.Start)
+            {
+                enrollment = await Api.StartAsync(email, password, code);
+                const string issuer = "CondoPaymentManager";
+                var uri = $"otpauth://totp/{issuer}:{Uri.EscapeDataString(email.Trim())}?secret={enrollment.Key}&issuer={issuer}&digits=6&period=30";
+                var png = PngByteQRCodeHelper.GetQRCode(uri, QRCodeGenerator.ECCLevel.M, 6);
+                qr = $"data:image/png;base64,{Convert.ToBase64String(png)}";
+                mode = Mode.Confirm;
+            }
+            else if (enrollment is not null)
+            {
+                recovery = await Api.ConfirmAsync(email, enrollment.Ticket, code);
+                enrollment = null;
+                qr = null;
+            }
+            else
+            {
+                await Api.LoginAsync(email, password, mode == Mode.Login ? code : null, mode == Mode.Recovery ? code : null);
+                if (OpenDashboard) Navigation.NavigateTo("app", replace: true);
+            }
         }
         catch (ApiException exception)
         {
@@ -47,14 +128,8 @@
         }
         finally
         {
-            credentials.Password = "";
+            password = code = "";
             busy = false;
         }
-    }
-
-    private sealed class Credentials
-    {
-        public string UserName { get; set; } = "";
-        public string Password { get; set; } = "";
     }
 }

@@ -1,0 +1,5 @@
+.qr { display: block; width: min(100%, 17rem); margin: 1rem auto; }
+.secret { overflow-wrap: anywhere; }
+.recovery { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; padding: 0; list-style: none; }
+.login button { margin-top: .75rem; width: 100%; }
+small { display: block; line-height: 1.5; }

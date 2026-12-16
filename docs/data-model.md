@@ -49,3 +49,7 @@ Il recupero di un pagamento in `Processing` con lease scaduta registra `Unknown`
 Esempio: il mock registra una transazione riuscita, ma simula un timeout prima di restituire la risposta. La transazione mock resta persistita e il pagamento interno passa a Unknown. Una verifica successiva ritrova il riferimento e consente di aggiornare Payments a Executed senza un nuovo movimento. I rifiuti definitivi possono essere registrati come esiti del mock, senza rappresentare trasferimenti eseguiti. La persistenza separata permette inoltre di verificare che una riesecuzione non produca un secondo movimento.
 
 Nel prodotto reale il registro autorevole sarebbe esterno alla piattaforma e andrebbe interrogato tramite i contratti del partner. La tabella esiste solo per simulare tale confine e non rappresenta una contabilità bancaria.
+
+## Autenticazione a due fattori
+
+`AspNetUsers` conserva email normalizzata, stato di attivazione e lockout. Lo store protegge i valori Authenticator e recovery in `AspNetUserTokens`. La migrazione `AuthenticatorReplay` aggiunge `UsedAuthenticatorCodes`. La chiave primaria composta associa `UserId` (FK Identity) e `CodeFingerprint` (HMAC di 32 byte). `ExpiresAtUtc` indica quando la registrazione può essere rimossa. [Regole di consumo e pulizia](adr/0005-totp.md).

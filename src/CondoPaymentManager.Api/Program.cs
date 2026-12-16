@@ -2,11 +2,21 @@ using System.Text.Json.Serialization;
 using CondoPaymentManager.Api;
 using CondoPaymentManager.Core;
 using CondoPaymentManager.Infrastructure;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration.EnvironmentVariables;
 
 var migrateOnly = args is ["--migrate"];
 var builder = WebApplication.CreateBuilder(migrateOnly ? [] : args);
+if (builder.Environment.IsDevelopment())
+{
+    // Generated local defaults must never override an existing environment variable or user secret.
+    builder.Configuration.Sources.Insert(0, new EnvironmentVariablesConfigurationSource
+    {
+        Prefix = "CPM_LOCAL_",
+    });
+}
+
 if (migrateOnly)
 {
     // Compose runs this command before starting the API or enabling the worker.
@@ -69,6 +79,11 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 app.UseStatusCodePages();
 app.Use(async (context, next) =>
 {
+    if (context.Request.Path.StartsWithSegments("/api/auth"))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+    }
+
     if (!context.Request.IsHttps)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
