@@ -13,7 +13,7 @@ I requisiti derivano dallo scenario dell’analisi funzionale e dal workflow dei
 | F05 | Consultare stato e storico degli eventi, ricevere notifiche persistenti e sincronizzare la lettura tra le sessioni dello stesso utente. | Desktop e mobile mostrano lo stesso contatore e stato di lettura. Una sessione disconnessa recupera via REST le notifiche e le letture avvenute nel frattempo. |
 | F06 | Impedire duplicazioni della disposizione e del movimento simulato anche in caso di ripetizione del batch o concorrenza. | Esecuzioni ripetute o concorrenti non generano più di una transazione mock per pagamento. |
 | F07 | Distinguere il rifiuto definitivo dall'esito incerto; verificare l'esito incerto senza reinviare alla cieca. | Rifiuto porta a Failed; timeout dopo accettazione porta a Unknown; riconciliazione recupera l'esito e il riferimento senza generare un altro movimento. |
-| F08 | Accedere con l’account amministratore demo da desktop e mobile. | Il login HTTPS rilascia un JWT temporaneo. Le API applicative richiedono un token valido e autorizzato. |
+| F08 | Accedere con l’account amministratore demo da desktop e mobile. | Il login HTTPS richiede email, password e TOTP o codice di recupero monouso. Solo la verifica completa rilascia un JWT temporaneo. Le API applicative richiedono un token valido e autorizzato. |
 
 ## Requisiti non funzionali
 
@@ -25,7 +25,7 @@ I requisiti derivano dallo scenario dell’analisi funzionale e dal workflow dei
 | NF04 | Testabilità | Test automatici delle regole di business e dei casi di successo, rifiuto, timeout, duplicazione e concorrenza su database reale di test. |
 | NF05 | Usabilità responsive | Consultazione utilizzabile in viewport desktop e mobile, registrazione sul desktop e approvazione sul mobile, senza applicazione nativa. |
 | NF06 | Manutenibilità | Separazione delle responsabilità, adapter per il provider, contratti API espliciti, codice leggibile e documentazione coerente. |
-| NF07 | Sicurezza applicativa | Validazione server-side, assenza di credenziali finanziarie reali, accesso HTTPS locale, validazione JWT, distinzione tra accesso mancante e permesso insufficiente, limitazione dei tentativi di login e protezione degli stati finanziari da modifiche arbitrarie. |
+| NF07 | Sicurezza applicativa | Validazione server-side, assenza di credenziali finanziarie reali, accesso HTTPS locale, validazione JWT con secondo fattore anche per SignalR, protezione dei segreti e prevenzione dei replay, distinzione tra accesso mancante e permesso insufficiente, limitazione dei tentativi di login e protezione degli stati finanziari da modifiche arbitrarie. |
 | NF08 | Recuperabilità degli esiti | Job e notifiche persistenti; perdita della risposta esterna o della connessione client non cancella lo stato già registrato. |
 
 ## Vincoli del modello

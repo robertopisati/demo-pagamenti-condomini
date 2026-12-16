@@ -8,7 +8,8 @@ body:
   type: json
   content: |-
     {
-      "userName": "postman-unknown-{{$guid}}",
+      "email": "postman-unknown-{{$guid}}@example.test",
+      "totp": "123456",
       "password": "{{$guid}}"
     }
 auth:

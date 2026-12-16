@@ -34,6 +34,7 @@ public sealed class AuthenticationTests
     }
 
     [Theory]
+    [InlineData("legacy", HttpStatusCode.Unauthorized)]
     [InlineData("missing", HttpStatusCode.Unauthorized)]
     [InlineData("expired", HttpStatusCode.Unauthorized)]
     [InlineData("altered", HttpStatusCode.Unauthorized)]
@@ -63,11 +64,33 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
+    public async Task EveryApplicationRouteRejectsPreMigrationJwt()
+    {
+        using var app = RestApiTests.OpenApi(NoDatabase);
+        using var client = RestApiTests.CreateHttpsClient(app);
+        using var spec = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken("legacy"));
+        var paths = spec.RootElement.GetProperty("paths").EnumerateObject()
+            .Where(x => x.Name.StartsWith("/api/") && !x.Name.StartsWith("/api/auth/")).ToArray();
+        Assert.NotEmpty(paths);
+        foreach (var route in paths)
+        {
+            var path = System.Text.RegularExpressions.Regex.Replace(route.Name, @"\{[^}]+\}", Guid.NewGuid().ToString());
+            foreach (var operation in route.Value.EnumerateObject().Where(x => x.Name is "get" or "post" or "put" or "delete" or "patch"))
+            {
+                using var request = new HttpRequestMessage(new HttpMethod(operation.Name.ToUpperInvariant()), path);
+                using var response = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            }
+        }
+    }
+
+    [Fact]
     public async Task LoginRejectsHttpBeforeAccessingDatabase()
     {
         using var app = RestApiTests.OpenApi(NoDatabase);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        using var response = await client.PostAsJsonAsync("/api/auth/login", new { UserName = "demo-admin", Password = RestApiTests.TestPassword });
+        using var response = await client.PostAsJsonAsync("/api/auth/login", new { Email = RestApiTests.Email, Totp = "123456", Password = RestApiTests.TestPassword });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -99,8 +122,8 @@ public sealed class AuthenticationTests
         using var first = RestApiTests.OpenApi(database.ConnectionString, provision: true);
         using var firstClient = RestApiTests.CreateHttpsClient(first);
         using var login = await firstClient.PostAsJsonAsync("/api/auth/login",
-            new { UserName = "demo-admin", Password = RestApiTests.TestPassword });
-        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            new { Email = RestApiTests.Email, Totp = "123456", Password = RestApiTests.TestPassword });
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
         Assert.True(login.Headers.CacheControl?.NoStore);
         var account = await context.Users.AsNoTracking().SingleAsync();
         Assert.Equal(DemoUser.AdministratorId, account.Id);
@@ -113,37 +136,35 @@ public sealed class AuthenticationTests
     }
 
     [SqlServerFact]
-    public async Task DevelopmentLoginUsesPublicPasswordAfterProvisioningOrExplicitReset()
+    public async Task UpgradePreservesPrivatePasswordAndReplacesOnlyLegacyPublicPassword()
     {
-        await using var database = await TestDatabase.CreateAsync();
-        using (var app = RestApiTests.OpenApi(database.ConnectionString, useLocalDemoPassword: true))
-        using (var client = RestApiTests.CreateHttpsClient(app))
-        using (var login = await client.PostAsJsonAsync("/api/auth/login",
-            new { UserName = "demo-admin", Password = "amministratore" }))
+        foreach (var legacy in new[] { true, false })
         {
-            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            await using var database = await TestDatabase.CreateAsync("20261206111901_NotificationReadStatus");
+            await using var db = database.Open();
+            var hasher = new Microsoft.AspNetCore.Identity.PasswordHasher<Infrastructure.ApplicationUser>();
+            var user = new Infrastructure.ApplicationUser
+            {
+                Id = DemoUser.AdministratorId, UserName = "demo-admin", NormalizedUserName = "DEMO-ADMIN",
+                SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
+            };
+            var password = legacy ? "amministratore" : $"Aa1!{Guid.NewGuid():N}";
+            var hash = user.PasswordHash = hasher.HashPassword(user, password);
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            await db.Database.MigrateAsync();
+            using var app = RestApiTests.OpenApi(database.ConnectionString, provision: true);
+            using var client = RestApiTests.CreateHttpsClient(app);
+            var migrated = await db.Users.AsNoTracking().SingleAsync();
+            Assert.Equal(RestApiTests.Email, migrated.Email);
+            Assert.Equal(!legacy, hash == migrated.PasswordHash);
+            Assert.False(migrated.TwoFactorEnabled);
+            using var start = await client.PostAsJsonAsync("/api/auth/enrollment/start", new
+            {
+                RestApiTests.Email, Password = legacy ? RestApiTests.TestPassword : password, RestApiTests.EnrollmentCode,
+            });
+            Assert.Equal(HttpStatusCode.OK, start.StatusCode);
         }
-
-        await using var db = database.Open();
-        var user = await db.Users.SingleAsync();
-        user.PasswordHash = new Microsoft.AspNetCore.Identity.PasswordHasher<Infrastructure.ApplicationUser>()
-            .HashPassword(user, RestApiTests.TestPassword);
-        await db.SaveChangesAsync();
-
-        using (var app = RestApiTests.OpenApi(database.ConnectionString, useLocalDemoPassword: true))
-        using (var client = RestApiTests.CreateHttpsClient(app))
-        using (var login = await client.PostAsJsonAsync("/api/auth/login",
-            new { UserName = "demo-admin", Password = RestApiTests.TestPassword }))
-        {
-            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        }
-
-        using var reset = RestApiTests.OpenApi(database.ConnectionString, useLocalDemoPassword: true, resetLocalDemoPassword: true);
-        using var resetClient = RestApiTests.CreateHttpsClient(reset);
-        using var resetLogin = await resetClient.PostAsJsonAsync("/api/auth/login",
-            new { UserName = "demo-admin", Password = "amministratore" });
-        Assert.Equal(HttpStatusCode.OK, resetLogin.StatusCode);
-        Assert.Equal(1, await db.Users.CountAsync());
     }
 
     [SqlServerFact]
@@ -155,14 +176,14 @@ public sealed class AuthenticationTests
         for (var attempt = 0; attempt < 5; attempt++)
         {
             using var failed = await client.PostAsJsonAsync("/api/auth/login",
-                new { UserName = "demo-admin", Password = $"wrong-{Guid.NewGuid():N}" });
+                new { Email = RestApiTests.Email, Totp = "123456", Password = $"wrong-{Guid.NewGuid():N}" });
             Assert.Equal(HttpStatusCode.Unauthorized, failed.StatusCode);
         }
 
         using var locked = await client.PostAsJsonAsync("/api/auth/login",
-            new { UserName = "demo-admin", Password = RestApiTests.TestPassword });
+            new { Email = RestApiTests.Email, Totp = "123456", Password = RestApiTests.TestPassword });
         using var unknown = await client.PostAsJsonAsync("/api/auth/login",
-            new { UserName = "unknown", Password = RestApiTests.TestPassword });
+            new { Email = "unknown@test.invalid", Totp = "123456", Password = RestApiTests.TestPassword });
         Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, unknown.StatusCode);
         Assert.True(locked.Headers.CacheControl?.NoStore);
@@ -189,9 +210,11 @@ public sealed class AuthenticationTests
             ? RandomNumberGenerator.GetBytes(64)
             : RestApiTests.TestSigningKey;
         var handler = new JwtSecurityTokenHandler();
+        var identity = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, subject)]);
+        if (scenario != "legacy") identity.AddClaim(new Claim("amr", "mfa"));
         var token = handler.CreateEncodedJwt(new SecurityTokenDescriptor
         {
-            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, subject)]),
+            Subject = identity,
             Issuer = scenario == "wrong-issuer" ? "OtherIssuer" : Issuer,
             Audience = scenario switch
             {

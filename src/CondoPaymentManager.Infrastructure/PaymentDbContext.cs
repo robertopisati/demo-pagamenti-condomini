@@ -24,6 +24,13 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<UsedAuthenticatorCode>(entity =>
+        {
+            entity.ToTable("UsedAuthenticatorCodes");
+            entity.HasKey(x => new { x.UserId, x.CodeFingerprint });
+            entity.Property(x => x.CodeFingerprint).HasMaxLength(32);
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId);
+        });
         modelBuilder.Entity<ApplicationUser>().HasOne<DemoUser>().WithOne()
             .HasForeignKey<ApplicationUser>(x => x.Id).OnDelete(DeleteBehavior.NoAction);
 

@@ -16,6 +16,9 @@ scripts:
           pm.expect(scheme.scheme).to.equal("bearer");
           pm.expect(scheme.bearerFormat).to.equal("JWT");
           pm.expect(spec.paths["/api/auth/login"].post.security || []).to.have.lengthOf(0);
+          for (const step of ["start", "confirm"]) {
+              pm.expect(spec.paths["/api/auth/enrollment/" + step].post.security || []).to.have.lengthOf(0);
+          }
           const routes = {
               "/api/condos": ["get"],
               "/api/suppliers": ["get"],

@@ -13,8 +13,9 @@ Il mio obiettivo è dimostrare interesse per il dominio applicativo, voglia di f
 ## Risultati e qualità ingegneristica
 
 - **Flusso dimostrabile.** Il portale responsive e l’API REST consentono di registrare e approvare fatture e consultare le disposizioni. Il Worker CLI esegue i pagamenti simulati. Il portale mostra gli aggiornamenti in tempo reale e consente di consultare lo storico delle notifiche.
+- **Accesso a due fattori.** Ogni sessione richiede password e codice Authenticator o un codice di recupero monouso. Le API e SignalR verificano che il JWT attesti entrambi i fattori. [Configurazione e protezione dal replay](adr/0005-totp.md).
 - **Controlli sui pagamenti.** L’idempotenza e i controlli di concorrenza prevengono disposizioni e movimenti simulati duplicati. In caso di esito incerto, la riconciliazione verifica lo stato presso il provider simulato prima di un eventuale reinvio. Lo storico persistente consente di ricostruire le transizioni.
-- **Verifiche e riproducibilità.** Il codice include 55 test automatici, 91 asserzioni Postman e una verifica end-to-end con Docker Compose. GitHub Actions esegue build, test d’integrazione su SQL Server e un collaudo di avvio dello stack dimostrativo. Compose ricrea l’ambiente a partire da sorgenti, migrazioni e dati sintetici.
+- **Verifiche e riproducibilità.** La suite xUnit comprende 62 test. La prova locale con Postman ha riportato 53 richieste e 89 asserzioni senza errori. GitHub Actions esegue build, test d’integrazione su SQL Server e un collaudo di avvio dello stack dimostrativo. Compose ricrea l’ambiente a partire da sorgenti, migrazioni e dati sintetici.
 
 ## Perimetro e approfondimenti
 

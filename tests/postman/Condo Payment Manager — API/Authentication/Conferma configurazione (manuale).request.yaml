@@ -1,0 +1,33 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/enrollment/confirm"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {{setupBody}}
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      const email = pm.environment.get("demoEmail");
+      const ticket = pm.environment.get("enrollmentTicket");
+      const totp = pm.environment.get("totp");
+      if (!ticket || !totp) pm.execution.skipRequest();
+      pm.variables.set("setupBody", JSON.stringify({email, ticket, totp}));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Configurazione protetta senza JWT", () => {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.headers.get("Cache-Control")).to.include("no-store");
+          const data = pm.response.json();
+          pm.expect(data).not.to.have.property("accessToken");
+          pm.expect(data.recoveryCodes.length).to.equal(10);
+          pm.environment.unset("enrollmentTicket");
+          pm.environment.unset("totp");
+      });
+    language: text/javascript
+order: 6000

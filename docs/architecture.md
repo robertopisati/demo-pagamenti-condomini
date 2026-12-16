@@ -117,7 +117,9 @@ La soluzione `CondoPaymentManager.sln` raccoglie i progetti. Core definisce domi
 
 | Metodo | Risorsa | Scopo |
 |---|---|---|
-| POST | /api/auth/login | Verifica le credenziali demo ed emette un JWT |
+| POST | /api/auth/enrollment/start | Verifica email, password e codice iniziale. Restituisce chiave e ticket temporaneo |
+| POST | /api/auth/enrollment/confirm | Verifica ticket, email e primo TOTP. Restituisce i codici di recupero |
+| POST | /api/auth/login | Verifica email, password e TOTP o recupero. Emette il JWT MFA |
 | GET | /api/condos | Lista condomini |
 | GET | /api/suppliers | Lista fornitori |
 | GET / POST | /api/invoices | Elenco / registrazione di una fattura |
@@ -131,7 +133,7 @@ L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e p
 
 Ogni elemento dello storico include `readAt`. La risposta include `unreadCount` per l’intero account. `PUT /api/notifications/{id}/read` registra la prima lettura del destinatario autenticato e restituisce lo stesso timestamp alle richieste ripetute. L’API restituisce HTTP 404 quando la notifica è assente o appartiene a un altro utente.
 
-L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dell’account demo. Il JWT Bearer autentica le richieste successive e una policy riserva il Payment Management all’amministratore. L’API ricava l’attore dal claim `sub` e lo registra sulla fattura o sull’evento di approvazione. In Development, Swagger UI usa lo schema Bearer esposto da OpenAPI. Vedere [ADR-0004](adr/0004-authentication.md).
+L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dell’account demo. Il JWT Bearer autentica le richieste successive e una policy riserva il Payment Management all’amministratore. L’API ricava l’attore dal claim `sub` e lo registra sulla fattura o sull’evento di approvazione. In Development, Swagger UI usa lo schema Bearer esposto da OpenAPI. Vedere [ADR-0004](adr/0004-authentication.md) e [ADR-0005](adr/0005-totp.md).
 
 ## Evoluzione architetturale
 

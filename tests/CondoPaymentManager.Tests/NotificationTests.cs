@@ -20,6 +20,7 @@ namespace CondoPaymentManager.Tests;
 public sealed class NotificationTests
 {
     [Theory]
+    [InlineData("legacy", HttpStatusCode.Unauthorized)]
     [InlineData("missing", HttpStatusCode.Unauthorized)]
     [InlineData("expired", HttpStatusCode.Unauthorized)]
     [InlineData("non-administrator", HttpStatusCode.Forbidden)]

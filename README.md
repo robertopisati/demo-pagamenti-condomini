@@ -36,6 +36,8 @@ Il progetto nasce come *conversation starter* per discutere le scelte tecniche d
 
 ## Stato del progetto
 
+M8.1 aggiunge l’[accesso a due fattori](#prima-configurazione-di-authenticator) obbligatorio per il portale, le API e SignalR. Per aggiornare un ambiente esistente consulta [Aggiornamento e ripristino](#aggiornamento-e-ripristino).
+
 Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management, il Worker CLI per il Payment Processing simulato e il portale web con notifiche in tempo reale.
 
 La [traccia operativa](notes/demo.md) accompagna una prova da 10–15 minuti con due sessioni e Docker Compose.
@@ -51,9 +53,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize
 docker compose --env-file .demo/compose.env up -d --build --wait
 ```
 
-In una sessione PowerShell 7 puoi invocare lo stesso script con `& ./scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense`. La preparazione è necessaria una volta per checkout. Crea in `.demo/` un certificato HTTPS per localhost, una password SQL, una password amministratore e una chiave JWT proprie di questa installazione. Il file `compose.env` contiene segreti locali. Conserva la directory e limita l’accesso agli utenti autorizzati. Se la porta 5443 è in uso, passa `-HttpsPort 7543` durante la preparazione oppure modifica `DEMO_HTTPS_PORT` nel file locale.
+In una sessione PowerShell 7 puoi invocare lo stesso script con `& ./scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense`. Lo script è idempotente. Rieseguilo anche per aggiornare una configurazione precedente. Crea in `.demo/` un certificato HTTPS per localhost, una password SQL, una password amministratore e una chiave JWT proprie di questa installazione. Prepara anche codice iniziale, chiave HMAC, certificato dedicato e directory `keys` per il key ring creato da Data Protection al primo uso. Il file `compose.env` contiene segreti locali. Conserva la directory e limita l’accesso agli utenti autorizzati. Se la porta 5443 è in uso, passa `-HttpsPort 7543` durante la preparazione oppure modifica `DEMO_HTTPS_PORT` nel file locale.
 
-Rendi attendibile nel profilo di prova il solo certificato pubblico `.demo/localhost.crt` e apri `https://localhost:5443/` con il browser. Accedi con `demo-admin` e il valore locale di `DEMO_ADMIN_PASSWORD`. Per controllare HTTPS dal terminale senza cambiare il trust del sistema, passa il certificato pubblico a curl.
+Rendi attendibile nel profilo di prova il solo certificato pubblico `.demo/localhost.crt` e apri `https://localhost:5443/` con il browser. Segui la [prima configurazione](#prima-configurazione-di-authenticator). Per controllare HTTPS dal terminale senza cambiare il trust del sistema, passa il certificato pubblico a curl.
 
 ```powershell
 curl.exe --cacert .demo/localhost.crt --include https://localhost:5443/
@@ -89,7 +91,22 @@ L’ascolto predefinito è su loopback. Per la prova su telefono, usa una rete p
 - `DEMO_HTTPS_HOST` con il nome o l’IP presente nel SAN del certificato. Il dispositivo deve poter raggiungere lo stesso indirizzo.
 - `DEMO_CERT_FILE`, `DEMO_CERT_PASSWORD` e `DEMO_CA_FILE` con PFX, password e certificato pubblico PEM della CA usata dal client e dall’health check.
 
-Limita la porta HTTPS nel firewall al dispositivo o alla sottorete di prova e rendi attendibile sul telefono la CA del certificato. Usa l’account con password generata per lo stack demo. Dopo la prova, ripristina il bind su loopback e ricrea il servizio. Il profilo Development con password pubblica descritto sotto è destinato allo sviluppo isolato.
+Limita la porta HTTPS nel firewall al dispositivo o alla sottorete di prova e rendi attendibile sul telefono la CA del certificato. Usa l’account con password generata per lo stack demo. Dopo la prova, ripristina il bind su loopback e ricrea il servizio. Usa un codice Authenticator diverso per ogni sessione.
+
+## Prima configurazione di Authenticator
+
+1. Scegli **Configura Authenticator**. Inserisci `admin@condopaymentmanager.test`, la password locale `DEMO_ADMIN_PASSWORD` e il codice `DEMO_ENROLLMENT_CODE` da `.demo/compose.env`. Per un account migrato con password privata usa la password già in uso.
+2. In Microsoft Authenticator, Google Authenticator o in un’app TOTP compatibile aggiungi un account tramite QR oppure inserisci la chiave manualmente. Se usi lo stesso telefono per portale e Authenticator, scegli l’inserimento manuale. Evita screenshot, registrazioni e condivisione dello schermo.
+3. Conferma entro cinque minuti con sei cifre. Se il ticket scade ripeti la configurazione, che conserva la chiave in attesa. Salva i dieci codici di recupero in un archivio sicuro separato dal dispositivo. Sono visibili una sola volta.
+4. Torna al login, inserisci email e password e attendi un nuovo codice. Ogni sessione desktop o mobile richiede un codice distinto. Il codice cambia ogni 30 secondi. Attiva l’ora automatica sul dispositivo.
+
+### Aggiornamento e ripristino
+
+Per aggiornare da `v1.0.0-poc`, salva il database e la cartella privata, conserva il nome del progetto Compose, riesegui lo script e avvia `docker compose --env-file .demo/compose.env up -d --build --wait`. Il provisioning aggiunge i segreti MFA alla configurazione M7 e conserva porta, certificati e credenziali validi. L’API assegna l’email all’account precedente e sostituisce solo la vecchia password pubblica. Il primo accesso richiede l’attivazione. I JWT precedenti sono respinti.
+
+- **Telefono perso.** Scegli **Usa un codice di recupero** con email e password. Ogni codice vale per un accesso. Non esiste un comando per disabilitare la 2FA o sostituire il dispositivo. Ripristina l’Authenticator dal suo backup sicuro oppure prepara una nuova demo isolata.
+- **Chiavi perse.** Ripristina insieme database e backup protetto di `.demo/`, compresi `keys/`, `protection.pfx` e `compose.env`. Non cambiare la chiave HMAC. Un backup della sola password non consente di decifrare i token. Se manca il backup, conserva l’installazione precedente e crea una demo vuota in un altro checkout con un altro nome progetto e porta libera. Nessuna procedura recupera i segreti mancanti.
+- **Riavvio.** Conserva volume SQL e directory privata. Il codice iniziale rimane inefficace dopo l’attivazione. Su Linux proteggi la directory padre con permessi 700. Non pubblicare output di `docker compose config` o file di ambiente.
 
 ## Sviluppo locale con .NET SDK
 
@@ -129,25 +146,15 @@ La migrazione iniziale inserisce il profilo applicativo dell’amministratore, d
 
 ### API REST locale
 
-Con il database avviato e migrato, configura il certificato HTTPS di sviluppo e genera una chiave di firma per questa installazione. Al primo avvio in **Development**, l’API crea l’account sintetico `demo-admin` con password `amministratore`.
-
-**Compromesso della demo.** La password è pubblica, condivisa e facile da ricordare per accedere al portale e provare Postman senza script o password manager. Chiunque raggiunga un’istanza che usa questa password può accedere come amministratore. È una scorciatoia per ambienti di prova isolati con dati sintetici. Un ambiente di produzione richiede credenziali individuali e un provisioning sicuro.
+Usa l’SDK .NET 10 aggiornato (verificato con 10.0.405). Con il database locale migrato, dalla radice del repository esegui in PowerShell:
 
 ```powershell
 dotnet dev-certs https --trust
-$jwtKey = New-Object byte[] 32
-$random = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-try { $random.GetBytes($jwtKey) } finally { $random.Dispose() }
-@{
-    'Authentication:SigningKey' = [Convert]::ToBase64String($jwtKey)
-} | ConvertTo-Json -Compress | dotnet user-secrets set --project src/CondoPaymentManager.Api
-Remove-Variable jwtKey
-dotnet run --project src/CondoPaymentManager.Api
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Start-LocalApi.ps1
 ```
 
-Il profilo Development legge i segreti utente per connessione e firma JWT. `Authentication:DemoPassword`, se configurata esternamente, ha precedenza sul valore dimostrativo nel provisioning e deve soddisfare i requisiti ordinari di Identity. Gli avvii successivi preservano l’hash esistente. Le migrazioni creano lo schema e il profilo applicativo. ASP.NET Core Identity crea l’account di accesso e salva la password come hash.
-
-Per riallineare una vecchia installazione demo, disattiva eventuali override di `Authentication:DemoPassword` e avvia l’API una volta in Development con `Authentication__ResetLocalDemoPassword=true`. Dopo l’avvio rimuovi l’opzione. Il reset riguarda solo `demo-admin` e azzera l’eventuale blocco di accesso.
+Con PowerShell 7 usa `pwsh` al posto di `powershell.exe`. Il launcher carica i valori MFA generati come default, senza scrivere negli User Secrets. Le credenziali e le chiavi configurate esplicitamente hanno precedenza. L’audience locale è distinta da quella Compose. I due database hanno enrollment indipendenti. Segui la [prima configurazione](#prima-configurazione-di-authenticator) per ciascuno, distinguendo gli account nell’app. Rimuovi eventuali opzioni obsolete di reset della password pubblica.
 
 Apri il portale su `https://localhost:5443/` e accedi con l’account demo. Registra una fattura con scadenza odierna. In una seconda sessione con lo stesso account apri la fattura dall’elenco e conferma l’approvazione. Apri la disposizione in entrambe le sessioni, quindi esegui `process` da un terminale configurato per lo stesso database. Stato e storico si aggiornano automaticamente. La voce **Notifiche** apre lo storico e consente di raggiungere la fattura e la disposizione.
 
@@ -170,8 +177,9 @@ Per provare lo stesso flusso da un secondo terminale PowerShell:
 ```powershell
 $api = 'https://localhost:5443'
 $login = Invoke-RestMethod -Method Post "$api/api/auth/login" -ContentType 'application/json' -Body (@{
-    userName = 'demo-admin'
-    password = 'amministratore'
+    email = 'admin@condopaymentmanager.test'
+    password = [Net.NetworkCredential]::new('', (Read-Host 'Password' -AsSecureString)).Password
+    totp = [Net.NetworkCredential]::new('', (Read-Host 'Codice Authenticator' -AsSecureString)).Password
 } | ConvertTo-Json -Compress)
 $authHeaders = @{ Authorization = "Bearer $($login.accessToken)" }
 $condos = Invoke-RestMethod "$api/api/condos" -Headers $authHeaders
@@ -189,7 +197,7 @@ Invoke-RestMethod "$api/api/payments/$($payment.id)/events" -Headers $authHeader
 Remove-Variable authHeaders, login
 ```
 
-La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details. Un token assente o non valido restituisce `401`, mentre un’identità autenticata senza il permesso richiesto riceve `403`. Il login è limitato a dieci richieste al minuto per IP, oltre le quali restituisce `429`. Dopo cinque password errate l’account resta bloccato per cinque minuti.
+La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details. Un token assente o non valido restituisce `401`, mentre un’identità autenticata senza il permesso richiesto riceve `403`. Login e configurazione condividono il limite di dieci richieste al minuto per IP, oltre le quali restituisce `429`. Dopo cinque verifiche fallite di password o secondo fattore l’account resta bloccato per cinque minuti.
 
 Per verificare le operazioni REST con Postman v12, apri la suite YAML v3 e seleziona l’ambiente `Local`. Le istruzioni per la configurazione e il Runner sono nella [guida Postman](tests/postman/README.md).
 
@@ -286,4 +294,4 @@ Il perimetro dimostrativo prevede un amministratore, dati sintetici e una dispos
 
 ## Licenza
 
-Il codice originale del progetto è distribuito con [licenza MIT](LICENSE). Dipendenze, runtime e asset di terze parti mantengono le rispettive licenze e attribuzioni. Docker Compose scarica l’immagine ufficiale di SQL Server. La sua edizione Standard Developer è concessa per sviluppo e test secondo le condizioni del fornitore.
+Il codice originale del progetto è distribuito con [licenza MIT](LICENSE). Dipendenze, runtime e asset di terze parti mantengono le rispettive licenze e attribuzioni. Il portale include [QRCoder 1.9.0 (MIT)](src/CondoPaymentManager.Web/wwwroot/QRCoder-LICENSE.txt). Docker Compose scarica l’immagine ufficiale di SQL Server. La sua edizione Standard Developer è concessa per sviluppo e test secondo le condizioni del fornitore.
