@@ -61,6 +61,18 @@ $activation = Invoke-DemoRequest '/api/auth/enrollment/confirm' -Method POST -Bo
     totp = [TestAuthenticator]::Code($enrollment.key, 0)
 } | ConvertFrom-Json
 if ($activation.accessToken -or $activation.recoveryCodes.Count -ne 10) { throw 'Invalid MFA activation response.' }
+$approverEmail = 'approver@condopaymentmanager.test'
+$approver = Invoke-DemoRequest '/api/auth/enrollment/start' -Method POST -Body @{
+    email = $approverEmail
+    password = $settings.DEMO_APPROVER_PASSWORD
+    enrollmentCode = $settings.DEMO_APPROVER_ENROLLMENT_CODE
+} | ConvertFrom-Json
+if ($approver.key -eq $enrollment.key) { throw 'Authenticator keys must be independent.' }
+Invoke-DemoRequest '/api/auth/enrollment/confirm' -Method POST -Body @{
+    email = $approverEmail
+    ticket = $approver.ticket
+    totp = [TestAuthenticator]::Code($approver.key, 0)
+} | Out-Null
 & docker @compose up -d --force-recreate --no-deps --wait --wait-timeout 90 web
 if ($LASTEXITCODE -ne 0) { throw 'The demo API did not restart.' }
 $session = Invoke-DemoRequest '/api/auth/login' -Method POST -Body @{
@@ -70,6 +82,12 @@ $session = Invoke-DemoRequest '/api/auth/login' -Method POST -Body @{
 } | ConvertFrom-Json
 if (-not $session.accessToken) { throw 'The demo login did not return an access token.' }
 $token = $session.accessToken
+$reviewer = Invoke-DemoRequest '/api/auth/login' -Method POST -Body @{
+    email = $approverEmail
+    password = $settings.DEMO_APPROVER_PASSWORD
+    totp = [TestAuthenticator]::Code($approver.key, 1)
+} | ConvertFrom-Json
+if ($session.role -ne 'Administrator' -or $reviewer.role -ne 'InvoiceApprover') { throw 'Unexpected roles.' }
 
 $payments = Invoke-DemoRequest '/api/payments' -Token $token | ConvertFrom-Json
 if ($payments) { throw 'The delivery smoke test requires an isolated database without payments.' }
@@ -83,7 +101,13 @@ $invoice = Invoke-DemoRequest '/api/invoices' -Method POST -Token $token -Body @
     amount = 42.85
     dueDate = [DateTime]::UtcNow.AddDays(-1).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 } | ConvertFrom-Json
-$payment = Invoke-DemoRequest "/api/invoices/$($invoice.id)/approve" -Method POST -Token $token | ConvertFrom-Json
+$pending = Invoke-DemoRequest '/api/notifications' -Token $reviewer.accessToken | ConvertFrom-Json
+if ($pending.items[0].invoiceId -ne $invoice.id -or $pending.items[0].paymentId) { throw 'Invalid invoice notice.' }
+$receipt = Invoke-DemoRequest "/api/invoice-approvals/$($invoice.id)/approve" -Method POST -Token $reviewer.accessToken | ConvertFrom-Json
+if ($receipt.invoiceId -ne $invoice.id) { throw 'Invalid approval receipt.' }
+$notice = Invoke-DemoRequest '/api/notifications' -Token $token | ConvertFrom-Json
+$payment = Invoke-DemoRequest "/api/payments/$($notice.items[0].paymentId)" -Token $token | ConvertFrom-Json
+if ($payment.invoiceId -ne $invoice.id) { throw 'Missing approval notification.' }
 if ($payment.status -ne 'Authorized') { throw 'The smoke invoice was not authorized.' }
 
 & docker @compose run --rm --no-deps --build `
@@ -94,4 +118,8 @@ $result = Invoke-DemoRequest "/api/payments/$($payment.id)" -Token $token | Conv
 if ($result.status -ne 'Executed' -or -not $result.providerReference) {
     throw 'The payment was not executed in the Compose database.'
 }
+$history = Invoke-DemoRequest "/api/payments/$($payment.id)/events" -Token $token | ConvertFrom-Json
+if ($history[0].actorUserId -ne '10000000-0000-0000-0000-000000000002') { throw 'Incorrect approval actor.' }
+$inbox = Invoke-DemoRequest '/api/notifications' -Token $reviewer.accessToken | ConvertFrom-Json
+if ($inbox.items.Count -ne 1 -or $inbox.items[0].paymentId) { throw 'Unexpected payment notification.' }
 Write-Output 'Delivery smoke passed: Blazor, HTTPS login, migrations, seed and Worker payment execution.'

@@ -94,9 +94,12 @@ internal sealed class MfaAuthentication(PaymentDbContext db, UserManager<Applica
             : await ConsumeTotpAsync(user, request.Totp);
         if (!valid) return await FailedAsync(user);
 
+        var roles = await users.GetRolesAsync(user);
+        if (roles.Count != 1) return Denied();
+
         Ensure(await users.ResetAccessFailedCountAsync(user));
         await transaction.CommitAsync();
-        return Results.Ok(issuer.Issue(user.Id));
+        return Results.Ok(issuer.Issue(user.Id, roles[0]));
     }
 
     private async Task<ApplicationUser?> LockUserAsync(string email)

@@ -1,5 +1,7 @@
 # Architettura applicativa
 
+Il **single-tenant** è una semplificazione del PoC. Un unico studio gestisce più condomini. La [matrice RBAC](adr/0006-authorization.md) definisce i privilegi dei due utenti dello studio.
+
 ## Obiettivi e approccio
 
 L'architettura traduce i requisiti in una soluzione piccola ma verificabile: un'applicazione web responsive, un servizio applicativo centrale e un processo differito, con persistenza relazionale e un adapter che rappresenta il servizio di pagamento. Le scelte privilegiano correttezza, manutenibilità, riproducibilità e semplicità operativa, non il numero di tecnologie introdotte.
@@ -59,7 +61,7 @@ Il Worker CLI offre due comandi batch, `process` e `reconcile`. Le transizioni e
 
 Il dispatcher nella Web API legge periodicamente le notifiche confermate con `DispatchedAt` nullo, in lotti da 50 e con uno scope per ciclo. Ogni ricerca valuta nuovamente lo stato delle righe, quindi una transazione confermata in ritardo rimane eleggibile. Un errore lascia la notifica pendente per il passaggio successivo. Il dispatcher si arresta con l’API e riprende dalla tabella al riavvio. Il Worker condivide soltanto SQL Server con il dispatcher.
 
-L'hub `/hubs/notifications` richiede il JWT e la policy amministratore. Il destinatario deriva dal soggetto autenticato. Le sessioni concorrenti della stessa identità ricevono la stessa notifica. Il browser può inviare il JWT nella query della richiesta di trasporto all'hub. I log di avvio richiesta che includono la query sono disabilitati. Il server chiude la connessione alla scadenza del JWT.
+L'hub `/hubs/notifications` richiede un JWT MFA e la policy di approvazione. Il destinatario deriva dal soggetto autenticato. Le sessioni concorrenti della stessa identità ricevono la stessa notifica. Il browser può inviare il JWT nella query della richiesta di trasporto all'hub. I log di avvio richiesta che includono la query sono disabilitati. Il server chiude la connessione alla scadenza del JWT.
 
 Il completamento dell’invio SignalR imposta `DispatchedAt` anche in assenza di connessioni. Un’interruzione tra l’invio e la scrittura può ripetere la distribuzione. Il frontend deduplica per ID, aggiorna le viste interessate con i dati REST e recupera le notifiche dopo l’accesso e la riconnessione. La lettura salva `ReadAt` sulla riga del destinatario. Dopo la scrittura l’API invia `NotificationRead` alle connessioni della stessa identità. Il contatore viene aggiornato via REST e lo storico resta consultabile. Una sola istanza API ospita il dispatcher e le connessioni nel PoC. Una topologia con più istanze richiederebbe coordinamento della consegna e instradamento delle sessioni tra istanze.
 
@@ -133,7 +135,7 @@ L’API usa DTO espliciti, restituisce gli errori in formato Problem Details e p
 
 Ogni elemento dello storico include `readAt`. La risposta include `unreadCount` per l’intero account. `PUT /api/notifications/{id}/read` registra la prima lettura del destinatario autenticato e restituisce lo stesso timestamp alle richieste ripetute. L’API restituisce HTTP 404 quando la notifica è assente o appartiene a un altro utente.
 
-L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dell’account demo. Il JWT Bearer autentica le richieste successive e una policy riserva il Payment Management all’amministratore. L’API ricava l’attore dal claim `sub` e lo registra sulla fattura o sull’evento di approvazione. In Development, Swagger UI usa lo schema Bearer esposto da OpenAPI. Vedere [ADR-0004](adr/0004-authentication.md) e [ADR-0005](adr/0005-totp.md).
+L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dei due account demo. Il JWT Bearer autentica le richieste successive e le policy distinguono operazioni amministrative e approvazione. L’API ricava l’attore dal claim `sub` e lo registra sulla fattura o sull’evento di approvazione. In Development, Swagger UI usa lo schema Bearer esposto da OpenAPI. Vedere [ADR-0004](adr/0004-authentication.md) e [ADR-0005](adr/0005-totp.md).
 
 ## Evoluzione architetturale
 
@@ -142,3 +144,11 @@ L’API richiede HTTPS. ASP.NET Core Identity verifica le credenziali dell’acc
 - **Servizi gestiti ed estrazione.** Database, messaggistica o notifiche gestiti potrebbero ridurre il lavoro operativo a fronte di costi ricorrenti e vincoli del fornitore. Estrarre un componente avrebbe senso con confini maturi e un beneficio misurabile per carico, disponibilità o rilasci indipendenti, considerando i nuovi costi di rete, osservabilità e consistenza distribuita.
 
 Le scelte principali sono riepilogate negli [ADR](adr/0001-modular-monolith.md); i rischi e i controlli sono approfonditi nella pagina [Sicurezza e affidabilità](security-and-reliability.md).
+
+## API per l’approvazione
+
+- `GET /api/invoice-approvals` seleziona in SQL solo fatture senza disposizione. Include numero, importo, scadenza, data di registrazione e nomi di condominio e fornitore.
+- `GET /api/invoice-approvals/{id}` applica lo stesso filtro al dettaglio.
+- `POST /api/invoice-approvals/{id}/approve` restituisce solo `invoiceId` se la correlazione generata dal server coincide con quella dell’evento vincente. Una fattura assente o già approvata dà 404 sul dettaglio e sul comando, anche in caso di concorrenza. La rotta amministrativa conserva il contratto idempotente originale.
+
+La registrazione salva insieme fattura e notifica all’approvatore. Il dispatcher usa il destinatario persistito. L’autorizzazione genera una notifica all’amministratore indipendentemente dal ruolo che ha eseguito il comando.

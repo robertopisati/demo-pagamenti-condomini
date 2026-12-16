@@ -12,6 +12,7 @@ Immaginiamo quindi uno strumento che raccolga queste informazioni e permetta all
 
 |Attore|Ruolo nello scenario|
 |-|-|
+|Approvatore fatture|Riceve gli avvisi di registrazione, valuta le fatture in attesa e può approvarle per tutti i condomini dello studio.|
 |Amministratore|Consulta le anagrafiche, registra le fatture, verifica i dati e autorizza i pagamenti; controlla gli esiti e le anomalie.|
 |Condominio|Soggetto a cui è attribuita la spesa; ha più fatture e fornitori.|
 |Fornitore|Emette la fattura ed è il beneficiario del pagamento. Non dispone di accesso al sistema.|

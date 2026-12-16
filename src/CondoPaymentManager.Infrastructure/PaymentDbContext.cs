@@ -1,10 +1,11 @@
+using Microsoft.AspNetCore.Identity;
 using CondoPaymentManager.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 namespace CondoPaymentManager.Infrastructure;
 
-public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options) : IdentityUserContext<ApplicationUser, Guid>(options)
+public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options) : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<DemoUser> DemoUsers => Set<DemoUser>();
     public DbSet<Condo> Condos => Set<Condo>();
@@ -105,12 +106,16 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
         {
             entity.ToTable("notifications", table =>
             {
+                table.HasCheckConstraint("CK_notifications_Source",
+                    "([InvoiceId] IS NULL AND [PaymentEventId] IS NOT NULL) OR ([InvoiceId] IS NOT NULL AND [PaymentEventId] IS NULL)");
                 table.HasCheckConstraint("CK_notifications_CreatedAt", "DATEPART(TZOFFSET, [CreatedAt]) = 0");
                 table.HasCheckConstraint("CK_notifications_ReadAt", "DATEPART(TZOFFSET, [ReadAt]) = 0");
             });
             entity.HasOne<DemoUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
             entity.HasOne<PaymentEvent>().WithMany().HasForeignKey(x => x.PaymentEventId).OnDelete(DeleteBehavior.NoAction);
             entity.Property(x => x.Message).HasMaxLength(500);
+            entity.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasIndex(x => new { x.UserId, x.InvoiceId }).IsUnique();
             entity.HasIndex(x => new { x.UserId, x.PaymentEventId }).IsUnique();
             entity.HasIndex(x => new { x.DispatchedAt, x.CreatedAt, x.Id }).HasFilter("[DispatchedAt] IS NULL");
             entity.HasIndex(x => new { x.UserId, x.ReadAt }).HasFilter("[ReadAt] IS NULL");

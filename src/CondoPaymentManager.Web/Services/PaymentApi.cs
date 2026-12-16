@@ -28,6 +28,11 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
         session.Start(email, response);
     }
 
+    public Task<InvoiceView[]> PendingAsync() => SendAsync<InvoiceView[]>(HttpMethod.Get, "invoice-approvals");
+    public Task<InvoiceView> PendingAsync(Guid id) => SendAsync<InvoiceView>(HttpMethod.Get, $"invoice-approvals/{id}");
+    public Task<ApprovalReceipt> ApprovePendingAsync(Guid id) =>
+        SendAsync<ApprovalReceipt>(HttpMethod.Post, $"invoice-approvals/{id}/approve");
+
     public Task<CondoItem[]> CondosAsync() => SendAsync<CondoItem[]>(HttpMethod.Get, "condos");
     public Task<SupplierItem[]> SuppliersAsync() => SendAsync<SupplierItem[]>(HttpMethod.Get, "suppliers");
     public Task<InvoiceItem[]> InvoicesAsync() => SendAsync<InvoiceItem[]>(HttpMethod.Get, "invoices");

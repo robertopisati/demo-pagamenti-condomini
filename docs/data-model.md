@@ -14,7 +14,8 @@ erDiagram
  INVOICES ||--o| PAYMENTS : generates
  PAYMENTS ||--o{ PAYMENT_EVENTS : records
  PAYMENTS ||--o{ JOBS : schedules
- PAYMENT_EVENTS ||--o{ NOTIFICATIONS : generates
+ PAYMENT_EVENTS |o--o{ NOTIFICATIONS : generates
+ INVOICES |o--o{ NOTIFICATIONS : announces
  PAYMENTS ||--o| MOCK_TRANSACTIONS : simulates
 ```
 
@@ -26,7 +27,7 @@ erDiagram
 | Invoices | condo_id FK, supplier_id FK, invoice_number, amount, due_date, created_at, RegisteredByUserId FK opzionale |
 | Payments | invoice_id FK unique, amount, currency, status, scheduled_at, idempotency_key unique, provider_reference nullable, row_version (`rowversion`), updated_at |
 | PaymentEvents | payment_id FK, previous_status nullable, new_status, event_type, correlation_id, created_at, ActorUserId FK opzionale |
-| Notifications | user_id FK, payment_event_id FK, message, created_at, dispatched_at nullable, read_at nullable |
+| Notifications | user_id FK, payment_event_id FK nullable, invoice_id FK nullable, message, created_at, dispatched_at nullable, read_at nullable |
 | Jobs | payment_id FK, kind, status, available_at, lease_until, claim_token, attempts |
 | MockTransactions | payment_id FK unique, idempotency_key unique, amount, outcome, provider_reference unique, created_at |
 
@@ -34,7 +35,9 @@ La migrazione M3bis aggiunge le tabelle ASP.NET Core Identity. La chiave primari
 
 I vincoli richiedono importi positivi `decimal(18,2)`, valuta EUR e timestamp `datetimeoffset` in UTC. Sono univoci fattura per condominio, fornitore e numero, notifica per utente ed evento, job per pagamento e tipo. Gli indici coprono la scadenza delle fatture e le coppie stato/disponibilità e stato/scadenza della lease dei job. `due_date` è una data civile. La pianificazione converte l’inizio della giornata Europe/Rome nell’istante UTC `scheduled_at`. Le chiavi esterne bloccano le cancellazioni che lascerebbero record dipendenti.
 
-Il pagamento di una notifica si ricava dall'evento a cui punta `PaymentEventId` e dal pagamento associato in `PaymentEvents`. Prima della persistenza si rifiutano importi non validi, fuori dall'intervallo positivo di `decimal(18,2)` o con più di due cifre decimali, senza arrotondamenti impliciti.
+La migrazione `InvoiceApproverRoles` aggiunge `AspNetRoles`, `AspNetRoleClaims`, `AspNetUserRoles` e il profilo applicativo dell’approvatore. Le due identità condividono lo studio come semplificazione single-tenant. Il vincolo `CK_notifications_Source` richiede esattamente una delle due FK. Indici univoci filtrati impediscono duplicati per destinatario e fattura o evento. Per una nuova fattura `paymentId` e `status` nella risposta sono nulli.
+
+Il pagamento di una notifica finanziaria si ricava dall'evento a cui punta `PaymentEventId` e dal pagamento associato in `PaymentEvents`. Prima della persistenza si rifiutano importi non validi, fuori dall'intervallo positivo di `decimal(18,2)` o con più di due cifre decimali, senza arrotondamenti impliciti.
 
 L'indice filtrato su `DispatchedAt`, `CreatedAt` e `Id` supporta la ricerca delle notifiche pendenti. Il valore UTC di `DispatchedAt` registra il completamento dell’invio tramite SignalR. La migrazione lascia il campo nullo sulle righe preesistenti, preservando lo storico e rendendole eleggibili per l’invio.
 

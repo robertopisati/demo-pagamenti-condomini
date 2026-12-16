@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/notifications"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Notifica amministratore (HTTP 200)", () => {
+          pm.response.to.have.status(200);
+          const id = pm.environment.get("invoiceId");
+          pm.expect(pm.response.json().items.some(x => x.invoiceId === id && x.status === "Authorized")).to.equal(true);
+      });
+    language: text/javascript
+order: 14000

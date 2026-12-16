@@ -14,6 +14,7 @@ namespace CondoPaymentManager.Api;
 
 internal static class ApiAuthentication
 {
+    internal const string ApprovalPolicy = "InvoiceApproval";
     internal const string AdministratorPolicy = "PaymentManagementAdministrator";
     internal const string LoginRateLimit = "Login";
     internal const string DemoUserName = "demo-admin";
@@ -27,6 +28,7 @@ internal static class ApiAuthentication
             options.Lockout.MaxFailedAccessAttempts = 5;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
         })
+            .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<PaymentDbContext>()
             .AddSignInManager()
             .AddTokenProvider<AuthenticatorTokenProvider<ApplicationUser>>(TokenOptions.DefaultAuthenticatorProvider);
@@ -76,8 +78,9 @@ internal static class ApiAuthentication
             .SetFallbackPolicy(new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser().Build())
             .AddPolicy(AdministratorPolicy, policy => policy.RequireAuthenticatedUser()
-                .RequireAssertion(context => TryGetSubject(context.User, out var subject) &&
-                    subject == DemoUser.AdministratorId));
+                .RequireRole(DemoUser.Administrator))
+            .AddPolicy(ApprovalPolicy, policy => policy.RequireAuthenticatedUser()
+                .RequireRole(DemoUser.Administrator, DemoUser.InvoiceApprover));
 
         services.AddRateLimiter(options =>
         {
@@ -112,26 +115,28 @@ internal static class ApiAuthentication
         group.ProducesProblem(400).ProducesProblem(401).ProducesProblem(429);
     }
 
-    internal static async Task ProvisionDemoAdministratorAsync(this WebApplication app)
+    internal static async Task ProvisionDemoUsersAsync(this WebApplication app)
     {
         _ = app.Services.GetRequiredService<JwtIssuer>();
-        var password = app.Configuration["Authentication:DemoPassword"];
-        if (string.IsNullOrEmpty(password)) return;
-        if (password.Length > 256)
-        {
-            throw new InvalidOperationException("The demo administrator password must have at most 256 characters.");
-        }
+        await ProvisionAsync(app, DemoUser.AdministratorId, DemoUserName, "admin@condopaymentmanager.test",
+            DemoUser.Administrator, app.Configuration["Authentication:DemoPassword"]);
+        await ProvisionAsync(app, DemoUser.ApproverId, "demo-approver", "approver@condopaymentmanager.test",
+            DemoUser.InvoiceApprover, app.Configuration["Authentication:ApproverPassword"]);
+    }
 
-        const string email = "admin@condopaymentmanager.test";
+    private static async Task ProvisionAsync(WebApplication app, Guid id, string name, string email, string role, string? password)
+    {
+        if (string.IsNullOrEmpty(password)) return;
+        if (password is { Length: > 256 }) throw new InvalidOperationException("Demo password too long.");
         using var scope = app.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var db = scope.ServiceProvider.GetRequiredService<PaymentDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
         var user = await db.Users.FromSqlInterpolated(
-            $"SELECT * FROM AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {DemoUser.AdministratorId}").SingleOrDefaultAsync();
+            $"SELECT * FROM AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {id}").SingleOrDefaultAsync();
         if (user is null)
         {
-            user = new ApplicationUser { Id = DemoUser.AdministratorId, UserName = DemoUserName, Email = email };
+            user = new ApplicationUser { Id = id, UserName = name, Email = email };
             EnsureProvisioned(await users.CreateAsync(user, password));
         }
         else if (user.Email is null)
@@ -143,6 +148,12 @@ internal static class ApiAuthentication
                 EnsureProvisioned(await users.ChangePasswordAsync(user, "amministratore", password));
             }
         }
+
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        if (!await roles.RoleExistsAsync(role))
+            EnsureProvisioned(await roles.CreateAsync(new IdentityRole<Guid>(role) { Id = Guid.NewGuid() }));
+        if (!await users.IsInRoleAsync(user, role))
+            EnsureProvisioned(await users.AddToRoleAsync(user, role));
 
         // Also check a pending key so a missing key ring cannot strand an unfinished enrollment.
         var authenticatorKey = await users.GetAuthenticatorKeyAsync(user);
@@ -159,9 +170,9 @@ internal static class ApiAuthentication
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(
-                $"Cannot provision the demo administrator. Identity errors: {string.Join(", ", result.Errors.Select(error => error.Code))}.");
+                $"Cannot provision the demo account. Identity errors: {string.Join(", ", result.Errors.Select(error => error.Code))}.");
         }
     }
 }
 
-internal sealed record AccessTokenResponse(string AccessToken, string TokenType, int ExpiresIn);
+internal sealed record AccessTokenResponse(string AccessToken, string TokenType, int ExpiresIn, string Role);

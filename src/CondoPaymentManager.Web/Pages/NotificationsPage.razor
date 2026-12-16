@@ -1,5 +1,5 @@
 @page "/app/notifiche"
-@attribute [Authorize]
+@attribute [Authorize(Roles = DemoSession.Participants)]
 @inherits ApiPage
 @implements IDisposable
 @inject LiveNotifications Notifications
@@ -21,16 +21,19 @@
     {
         <li @key="notice.Id" class="notification-card @(notice.Status is "Failed" or "Unknown" ? "notice-attention" : "")">
             <div>
-                <strong><a href="@($"app/pagamenti/{notice.PaymentId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">@notice.Message</a></strong>
+                <strong><a href="@notice.Target" @onclick="() => Notifications.MarkReadAsync(notice.Id)">@notice.Message</a></strong>
                 @if (Notifications.IsUnread(notice.Id))
                 {
                     <span class="notification-unread">Da leggere</span>
                 }
                 <div>@Display.Time(notice.CreatedAt)</div>
                 <a href="@($"app/fatture/{notice.InvoiceId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">Fattura</a>
-                <a href="@($"app/pagamenti/{notice.PaymentId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">Pagamento e storico</a>
+                @if (notice.PaymentId is not null)
+                {
+                    <a href="@($"app/pagamenti/{notice.PaymentId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">Pagamento e storico</a>
+                }
             </div>
-            <StatusBadge Status="@notice.Status" />
+            @if (notice.Status is not null) { <StatusBadge Status="@notice.Status" /> }
         </li>
     }
 </ul>

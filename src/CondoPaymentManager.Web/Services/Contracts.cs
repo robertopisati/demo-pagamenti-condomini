@@ -1,6 +1,9 @@
 namespace CondoPaymentManager.Web.Services;
 
-public sealed record LoginResponse(string AccessToken, string TokenType, int ExpiresIn);
+public sealed record LoginResponse(string AccessToken, string TokenType, int ExpiresIn, string Role);
+public sealed record InvoiceView(Guid Id, string InvoiceNumber, string Condo, string Supplier,
+    decimal Amount, DateOnly DueDate, DateTimeOffset CreatedAt);
+public sealed record ApprovalReceipt(Guid InvoiceId);
 public sealed record CondoItem(Guid Id, string Name);
 public sealed record SupplierItem(Guid Id, string Name, string ExternalCode);
 public sealed record InvoiceItem(Guid Id, Guid CondoId, Guid SupplierId, string InvoiceNumber,

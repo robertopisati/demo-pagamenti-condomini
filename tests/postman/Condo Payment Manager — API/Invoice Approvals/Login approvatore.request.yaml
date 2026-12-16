@@ -1,0 +1,42 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Accept: application/json, application/problem+json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {{loginBody}}
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.environment.unset("approverToken");
+      const email = pm.environment.get("approverEmail");
+      const password = pm.environment.get("approverPassword");
+      const totp = pm.environment.get("approverTotp");
+      const recoveryCode = pm.environment.get("approverRecoveryCode");
+      if (!email || !password || Boolean(totp) === Boolean(recoveryCode)) {
+          pm.test("Servono email, password e un solo secondo fattore", () => pm.expect.fail("Verifica Local"));
+          pm.execution.skipRequest();
+      }
+      pm.variables.set("loginBody", JSON.stringify({email, password, ...(totp ? {totp} : {recoveryCode})}));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("JWT, tipo Bearer e durata di 900 secondi", () => {
+          const data = pm.response.json();
+          pm.expect(data.accessToken).to.match(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+          pm.expect(data.tokenType).to.equal("Bearer");
+          pm.expect(data.expiresIn).to.equal(900);
+          pm.expect(pm.response.headers.get("Cache-Control")).to.include("no-store");
+          pm.environment.set("approverToken", data.accessToken);
+          pm.expect(data.role).to.equal("InvoiceApprover");
+          pm.environment.unset("approverTotp");
+          pm.environment.unset("approverRecoveryCode");
+      });
+    language: text/javascript
+order: 5000

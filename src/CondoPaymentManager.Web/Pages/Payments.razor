@@ -1,5 +1,5 @@
 @page "/app/pagamenti"
-@attribute [Authorize]
+@attribute [Authorize(Roles = DemoSession.Administrator)]
 @inherits LivePaymentPage
 
 <PageTitle>Pagamenti · Condo Payment Manager</PageTitle>

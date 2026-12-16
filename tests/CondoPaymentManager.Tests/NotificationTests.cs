@@ -24,7 +24,7 @@ public sealed class NotificationTests
     [InlineData("missing", HttpStatusCode.Unauthorized)]
     [InlineData("expired", HttpStatusCode.Unauthorized)]
     [InlineData("non-administrator", HttpStatusCode.Forbidden)]
-    public async Task HubAndHistoryEnforceAdministratorPolicy(string scenario, HttpStatusCode expected)
+    public async Task HubAndHistoryEnforceRolePolicy(string scenario, HttpStatusCode expected)
     {
         using var app = OpenApp("Server=localhost;Database=AuthenticationOnly;Integrated Security=True");
         using var client = RestApiTests.CreateHttpsClient(app);
@@ -152,7 +152,7 @@ public sealed class NotificationTests
         using var invalidOffset = await client.GetAsync("/api/notifications?offset=-1", cancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, invalidOffset.StatusCode);
         await using var db = database.Open();
-        Assert.Equal(2, await db.Notifications.CountAsync(item => item.DispatchedAt != null, cancellationToken));
+        Assert.Equal(2, await db.Notifications.CountAsync(item => item.UserId == DemoUser.AdministratorId && item.DispatchedAt != null, cancellationToken));
         Assert.Equal(1, await db.MockTransactions.CountAsync(cancellationToken));
     }
 
@@ -267,14 +267,14 @@ public sealed class NotificationTests
             services.Remove(worker);
         }));
 
-    private static HubConnection CreateConnection(WebApplicationFactory<Program> app, string token) =>
+    internal static HubConnection CreateConnection(WebApplicationFactory<Program> app, string token) =>
         new HubConnectionBuilder().WithUrl($"https://localhost{Notifications.HubPath}", HttpTransportType.LongPolling, options =>
         {
             options.AccessTokenProvider = () => Task.FromResult<string?>(token);
             options.HttpMessageHandlerFactory = _ => app.Server.CreateHandler();
         }).Build();
 
-    private static ChannelReader<NotificationResponse> Subscribe(HubConnection connection)
+    internal static ChannelReader<NotificationResponse> Subscribe(HubConnection connection)
     {
         var channel = Channel.CreateUnbounded<NotificationResponse>();
         connection.On<NotificationResponse>(Notifications.Received, notice => channel.Writer.TryWrite(notice));

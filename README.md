@@ -36,6 +36,8 @@ Il progetto nasce come *conversation starter* per discutere le scelte tecniche d
 
 ## Stato del progetto
 
+M8.2 aggiunge l’**Approvatore fatture** e le [autorizzazioni per ruolo](docs/adr/0006-authorization.md). La [guida demo](notes/demo.md) descrive sia il percorso amministrativo sia quello con due utenti.
+
 M8.1 aggiunge l’[accesso a due fattori](#prima-configurazione-di-authenticator) obbligatorio per il portale, le API e SignalR. Per aggiornare un ambiente esistente consulta [Aggiornamento e ripristino](#aggiornamento-e-ripristino).
 
 Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management, il Worker CLI per il Payment Processing simulato e il portale web con notifiche in tempo reale.
@@ -53,7 +55,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize
 docker compose --env-file .demo/compose.env up -d --build --wait
 ```
 
-In una sessione PowerShell 7 puoi invocare lo stesso script con `& ./scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense`. Lo script è idempotente. Rieseguilo anche per aggiornare una configurazione precedente. Crea in `.demo/` un certificato HTTPS per localhost, una password SQL, una password amministratore e una chiave JWT proprie di questa installazione. Prepara anche codice iniziale, chiave HMAC, certificato dedicato e directory `keys` per il key ring creato da Data Protection al primo uso. Il file `compose.env` contiene segreti locali. Conserva la directory e limita l’accesso agli utenti autorizzati. Se la porta 5443 è in uso, passa `-HttpsPort 7543` durante la preparazione oppure modifica `DEMO_HTTPS_PORT` nel file locale.
+In una sessione PowerShell 7 puoi invocare lo stesso script con `& ./scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense`. Lo script è idempotente. Rieseguilo anche per aggiornare una configurazione precedente. Crea in `.demo/` un certificato HTTPS per localhost, una password SQL, due password individuali e una chiave JWT proprie di questa installazione. Prepara anche i codici iniziali, chiave HMAC, certificato dedicato e directory `keys` per il key ring creato da Data Protection al primo uso. Il file `compose.env` contiene segreti locali. Conserva la directory e limita l’accesso agli utenti autorizzati. Se la porta 5443 è in uso, passa `-HttpsPort 7543` durante la preparazione oppure modifica `DEMO_HTTPS_PORT` nel file locale.
 
 Rendi attendibile nel profilo di prova il solo certificato pubblico `.demo/localhost.crt` e apri `https://localhost:5443/` con il browser. Segui la [prima configurazione](#prima-configurazione-di-authenticator). Per controllare HTTPS dal terminale senza cambiare il trust del sistema, passa il certificato pubblico a curl.
 
@@ -95,12 +97,23 @@ Limita la porta HTTPS nel firewall al dispositivo o alla sottorete di prova e re
 
 ## Prima configurazione di Authenticator
 
-1. Scegli **Configura Authenticator**. Inserisci `admin@condopaymentmanager.test`, la password locale `DEMO_ADMIN_PASSWORD` e il codice `DEMO_ENROLLMENT_CODE` da `.demo/compose.env`. Per un account migrato con password privata usa la password già in uso.
+Ripeti la procedura per ciascun account. Le variabili sono in `.demo/compose.env` e devono restare locali.
+
+| Account sintetico | Password | Codice iniziale |
+|---|---|---|
+| `admin@condopaymentmanager.test` | `DEMO_ADMIN_PASSWORD` | `DEMO_ENROLLMENT_CODE` |
+| `approver@condopaymentmanager.test` | `DEMO_APPROVER_PASSWORD` | `DEMO_APPROVER_ENROLLMENT_CODE` |
+
+Puoi aggiungere i due QR alla stessa app Authenticator. Controlla l’email sull’etichetta prima di inserire il codice e conserva separatamente i codici di recupero. L’approvatore entra direttamente in **Fatture da approvare**. Le sue notifiche aprono la fattura. Se è già stata approvata, il portale ne segnala l’indisponibilità.
+
+1. Scegli **Configura Authenticator**. Inserisci l’email, la password e il codice iniziale della riga corrispondente. Per un account migrato con password privata usa la password già in uso.
 2. In Microsoft Authenticator, Google Authenticator o in un’app TOTP compatibile aggiungi un account tramite QR oppure inserisci la chiave manualmente. Se usi lo stesso telefono per portale e Authenticator, scegli l’inserimento manuale. Evita screenshot, registrazioni e condivisione dello schermo.
 3. Conferma entro cinque minuti con sei cifre. Se il ticket scade ripeti la configurazione, che conserva la chiave in attesa. Salva i dieci codici di recupero in un archivio sicuro separato dal dispositivo. Sono visibili una sola volta.
 4. Torna al login, inserisci email e password e attendi un nuovo codice. Ogni sessione desktop o mobile richiede un codice distinto. Il codice cambia ogni 30 secondi. Attiva l’ora automatica sul dispositivo.
 
 ### Aggiornamento e ripristino
+
+Per aggiornare da M8.1, salva database e `.demo`, riesegui `Initialize-Demo.ps1 -AcceptSqlServerLicense` e applica le migrazioni prima di avviare API e Worker aggiornati. Con Compose usa `docker compose --env-file .demo/compose.env up -d --build --wait` mantenendo il nome del progetto. Su una configurazione M8.1 integra lo script aggiunge soltanto la password e il codice iniziale dell’approvatore. Se la coppia è incompleta, ripristina il backup. L’amministratore conserva identità, password, TOTP e audit. Accedi di nuovo per ottenere il JWT con il ruolo. Configura solo il nuovo account.
 
 Per aggiornare da `v1.0.0-poc`, salva il database e la cartella privata, conserva il nome del progetto Compose, riesegui lo script e avvia `docker compose --env-file .demo/compose.env up -d --build --wait`. Il provisioning aggiunge i segreti MFA alla configurazione M7 e conserva porta, certificati e credenziali validi. L’API assegna l’email all’account precedente e sostituisce solo la vecchia password pubblica. Il primo accesso richiede l’attivazione. I JWT precedenti sono respinti.
 
@@ -197,7 +210,7 @@ Invoke-RestMethod "$api/api/payments/$($payment.id)/events" -Headers $authHeader
 Remove-Variable authHeaders, login
 ```
 
-La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details. Un token assente o non valido restituisce `401`, mentre un’identità autenticata senza il permesso richiesto riceve `403`. Login e configurazione condividono il limite di dieci richieste al minuto per IP, oltre le quali restituisce `429`. Dopo cinque verifiche fallite di password o secondo fattore l’account resta bloccato per cinque minuti.
+La registrazione restituisce `201 Created` e l’indirizzo della fattura. L’approvazione amministrativa restituisce `200 OK` con la disposizione. Ripetendo l’approvazione si ottiene lo stesso ID e lo stato corrente. Le richieste non valide restituiscono `400`, le risorse mancanti `404` e una fattura duplicata `409`, con risposta Problem Details. Un token assente o non valido restituisce `401`, mentre un’identità autenticata senza il permesso richiesto riceve `403`. Login e configurazione condividono il limite di dieci richieste al minuto per IP, oltre le quali restituisce `429`. Dopo cinque verifiche fallite di password o secondo fattore l’account resta bloccato per cinque minuti.
 
 Per verificare le operazioni REST con Postman v12, apri la suite YAML v3 e seleziona l’ambiente `Local`. Le istruzioni per la configurazione e il Runner sono nella [guida Postman](tests/postman/README.md).
 
@@ -290,7 +303,7 @@ Apri <http://localhost:8000>. Per compilare la documentazione, esegui `.\.venv\S
 
 ## Limitazioni del PoC
 
-Il perimetro dimostrativo prevede un amministratore, dati sintetici e una disposizione integrale in euro per fattura. Sono escluse integrazioni bancarie, movimentazioni reali, pagamenti parziali e contabilità completa. Il PoC è destinato a un ambiente locale e non è idoneo all'uso in produzione.
+**Il single-tenant è una semplificazione del PoC.** Un solo cliente, lo studio, gestisce tutti i condomini. Amministratore e approvatore appartengono allo stesso studio. L’amministratore può anche approvare le proprie fatture. Il perimetro prevede dati sintetici e una disposizione integrale in euro per fattura. Sono escluse integrazioni bancarie, movimentazioni reali, pagamenti parziali e contabilità completa. Il PoC è destinato a un ambiente locale e non è idoneo all'uso in produzione.
 
 ## Licenza
 

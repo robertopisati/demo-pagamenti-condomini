@@ -52,6 +52,8 @@ services:
       Kestrel__Endpoints__Demo__Certificate__Path: /run/demo/https.pfx
       Kestrel__Endpoints__Demo__Certificate__Password: "${DEMO_CERT_PASSWORD:?Prepare the demo HTTPS certificate first}"
       Authentication__DemoPassword: "${DEMO_ADMIN_PASSWORD:?Prepare the demo administrator password first}"
+      Authentication__ApproverPassword: "${DEMO_APPROVER_PASSWORD:?Run Initialize-Demo.ps1}"
+      Authentication__EnrollmentCodes__10000000-0000-0000-0000-000000000002: "${DEMO_APPROVER_ENROLLMENT_CODE:?Run Initialize-Demo.ps1}"
       Authentication__SigningKey: "${DEMO_SIGNING_KEY:?Prepare the signing key first}"
       Authentication__EnrollmentCodes__10000000-0000-0000-0000-000000000001: "${DEMO_ENROLLMENT_CODE:?Run Initialize-Demo.ps1}"
       Authentication__ReplayKey: "${DEMO_REPLAY_KEY:?Run Initialize-Demo.ps1}"

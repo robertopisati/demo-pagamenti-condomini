@@ -5,8 +5,11 @@ using System.Net;
 
 namespace CondoPaymentManager.Web.Services;
 
-public sealed record Notice(Guid Id, Guid PaymentId, Guid InvoiceId, string Message, string Status, DateTimeOffset CreatedAt,
-    DateTimeOffset? ReadAt);
+public sealed record Notice(Guid Id, Guid? PaymentId, Guid InvoiceId, string Message, string? Status, DateTimeOffset CreatedAt,
+    DateTimeOffset? ReadAt)
+{
+    public string Target => PaymentId is Guid id ? $"app/pagamenti/{id}" : $"app/fatture/{InvoiceId}";
+}
 public sealed record NotificationPage(Notice[] Items, Guid? NextCursor, int UnreadCount);
 public sealed record NoticeRead(Guid Id, DateTimeOffset ReadAt);
 
@@ -349,7 +352,7 @@ public sealed class LiveNotifications : IAsyncDisposable
             }
 
             if (Latest is { } banner && notices.Values.Any(item =>
-                item.PaymentId == banner.PaymentId && item.CreatedAt > banner.CreatedAt))
+                item.InvoiceId == banner.InvoiceId && item.CreatedAt > banner.CreatedAt))
             {
                 Latest = null;
             }

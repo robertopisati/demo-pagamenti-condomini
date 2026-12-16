@@ -11,6 +11,7 @@ internal sealed class JwtIssuer(string issuer, string audience, SymmetricSecurit
 
     internal TokenValidationParameters ValidationParameters => new()
     {
+        RoleClaimType = "role",
         ValidateIssuer = true,
         ValidIssuer = issuer,
         ValidateAudience = true,
@@ -25,7 +26,7 @@ internal sealed class JwtIssuer(string issuer, string audience, SymmetricSecurit
         ClockSkew = TimeSpan.Zero,
     };
 
-    internal AccessTokenResponse Issue(Guid userId)
+    internal AccessTokenResponse Issue(Guid userId, string role)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var handler = new JwtSecurityTokenHandler();
@@ -35,6 +36,7 @@ internal sealed class JwtIssuer(string issuer, string audience, SymmetricSecurit
             Audience = audience,
             Subject = new ClaimsIdentity([
                 new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
+                new Claim("role", role),
                 new Claim("amr", "mfa"),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             ]),
@@ -44,7 +46,7 @@ internal sealed class JwtIssuer(string issuer, string audience, SymmetricSecurit
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
         });
 
-        return new AccessTokenResponse(token, JwtBearerDefaults.AuthenticationScheme, LifetimeSeconds);
+        return new AccessTokenResponse(token, JwtBearerDefaults.AuthenticationScheme, LifetimeSeconds, role);
     }
 
     internal static JwtIssuer FromConfiguration(IConfiguration configuration, TimeProvider clock)

@@ -12,6 +12,19 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
     public async Task<IReadOnlyList<Supplier>> ListSuppliersAsync(CancellationToken cancellationToken) =>
         await db.Suppliers.AsNoTracking().OrderBy(x => x.Name).ThenBy(x => x.Id).ToListAsync(cancellationToken);
 
+    public Task<PendingInvoice[]> PendingInvoicesAsync(Guid? id, CancellationToken cancellationToken) =>
+        (from invoice in db.Invoices
+         join condo in db.Condos on invoice.CondoId equals condo.Id
+         join supplier in db.Suppliers on invoice.SupplierId equals supplier.Id
+         where (id == null || invoice.Id == id) && !db.Payments.Any(p => p.InvoiceId == invoice.Id)
+         orderby invoice.DueDate, invoice.Id
+         select new PendingInvoice(invoice.Id, invoice.InvoiceNumber, condo.Name, supplier.Name,
+             invoice.Amount, invoice.DueDate, invoice.CreatedAt)).ToArrayAsync(cancellationToken);
+
+    public Task<bool> IsApprovalRequestAsync(Guid paymentId, Guid correlationId, CancellationToken cancellationToken) =>
+        db.PaymentEvents.AnyAsync(e => e.PaymentId == paymentId && e.CorrelationId == correlationId &&
+            e.NewStatus == PaymentStatus.Authorized, cancellationToken);
+
     public async Task<IReadOnlyList<Invoice>> ListInvoicesAsync(CancellationToken cancellationToken) =>
         await db.Invoices.AsNoTracking().OrderBy(x => x.DueDate).ThenBy(x => x.Id).ToListAsync(cancellationToken);
 
@@ -27,6 +40,12 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
     public async Task<bool> TryAddInvoiceAsync(Invoice invoice, CancellationToken cancellationToken)
     {
         db.Invoices.Add(invoice);
+        var notice = new Notification
+        {
+            Id = Guid.NewGuid(), UserId = DemoUser.ApproverId, InvoiceId = invoice.Id,
+            CreatedAt = invoice.CreatedAt, Message = $"Nuova fattura da approvare: {invoice.InvoiceNumber}.",
+        };
+        db.Notifications.Add(notice);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -34,6 +53,7 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
         }
         catch (DbUpdateException error) when (IsUniqueViolation(error))
         {
+            db.Entry(notice).State = EntityState.Detached;
             db.Entry(invoice).State = EntityState.Detached;
             if (await db.Invoices.AnyAsync(x => x.CondoId == invoice.CondoId &&
                 x.SupplierId == invoice.SupplierId && x.InvoiceNumber == invoice.InvoiceNumber, cancellationToken))
@@ -66,11 +86,11 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
     {
         db.AddRange(payment, paymentEvent, job);
         Notification? notification = null;
-        if (paymentEvent.ActorUserId is Guid recipient)
+        if (paymentEvent.ActorUserId is not null)
         {
             notification = new Notification
             {
-                Id = Guid.NewGuid(), UserId = recipient, PaymentEventId = paymentEvent.Id,
+                Id = Guid.NewGuid(), UserId = DemoUser.AdministratorId, PaymentEventId = paymentEvent.Id,
                 CreatedAt = paymentEvent.CreatedAt, Message = "Pagamento autorizzato.",
             };
             db.Notifications.Add(notification);

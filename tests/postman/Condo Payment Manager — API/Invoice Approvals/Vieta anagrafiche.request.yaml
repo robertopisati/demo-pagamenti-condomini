@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/condos"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+auth:
+  type: bearer
+  credentials:
+    token: "{{approverToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Vieta anagrafiche (HTTP 403)", () => {
+          pm.response.to.have.status(403);
+      });
+    language: text/javascript
+order: 10000

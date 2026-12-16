@@ -7,12 +7,18 @@
 <button type="button" class="skip" @onclick="FocusMainAsync">Salta al contenuto</button>
 <div class="shell">
     <aside class="sidebar">
-        <a class="brand" href="app"><span class="brand-mark" aria-hidden="true">CP</span><span>Condo Payment <br />Manager</span></a>
+        <a class="brand" href="@(Session.GetToken() is null ? "app" : Session.Home)"><span class="brand-mark" aria-hidden="true">CP</span><span>Condo Payment <br />Manager</span></a>
         <AuthorizeView>
             <nav aria-label="Navigazione principale">
-                <NavLink href="app" Match="NavLinkMatch.All">Panoramica</NavLink>
+                @if (Session.IsAdministrator)
+                {
+                    <NavLink href="app" Match="NavLinkMatch.All">Panoramica</NavLink>
+                }
                 <NavLink href="app/fatture">Fatture</NavLink>
-                <NavLink href="app/pagamenti">Pagamenti</NavLink>
+                @if (Session.IsAdministrator)
+                {
+                    <NavLink href="app/pagamenti">Pagamenti</NavLink>
+                }
                 <NavLink href="app/notifiche">
                     Notifiche
                     @if (Notifications.UnreadCount > 0)
@@ -20,10 +26,14 @@
                         <span class="notification-count" aria-label="@($"{Notifications.UnreadCount} da leggere")">(@Notifications.UnreadCount)</span>
                     }
                 </NavLink>
-                <NavLink href="app/condomini">Condomini</NavLink>
-                <NavLink href="app/fornitori">Fornitori</NavLink>
+                @if (Session.IsAdministrator)
+                {
+                    <NavLink href="app/condomini">Condomini</NavLink>
+                    <NavLink href="app/fornitori">Fornitori</NavLink>
+                }
             </nav>
             <div class="account">
+                @if (!Session.IsAdministrator) { <span>Approvatore fatture</span> }
                 <span>@context.User.Identity?.Name</span>
                 <button type="button" class="quiet" @onclick="Logout">Esci</button>
             </div>
@@ -38,7 +48,7 @@
             @if (Notifications.Latest is { } notice)
             {
                 <div class="notification-card @(notice.Status is "Failed" or "Unknown" ? "notice-attention" : "")" role="status">
-                    <a href="@($"app/pagamenti/{notice.PaymentId}")" @onclick="() => Notifications.MarkReadAsync(notice.Id)">@notice.Message</a>
+                    <a href="@notice.Target" @onclick="() => Notifications.MarkReadAsync(notice.Id)">@notice.Message</a>
                     <button type="button" @onclick="Notifications.Dismiss">Chiudi</button>
                 </div>
             }

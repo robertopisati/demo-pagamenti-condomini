@@ -8,7 +8,7 @@ La registrazione non implica autorizzazione, così come l’approvazione non imp
 
 Una volta registrata la fattura, l’amministratore può consultarla da entrambe le interfacce e verificare il condominio interessato, il fornitore, il numero della fattura, l’importo e la scadenza. L’approvazione è un’azione esplicita dell’amministratore, distinta dalla registrazione e dalla successiva esecuzione automatica.
 
-Nel PoC un solo amministratore autorizza l’intero importo della fattura. Il sistema verifica lato server la validità dei dati e l’eventuale esistenza di una disposizione già associata. Quando l’approvazione crea una nuova disposizione, l’API salva insieme il pagamento in stato `Authorized`, il relativo evento iniziale, il job pianificato e la notifica di autorizzazione. L’esecuzione finanziaria avviene nel passaggio successivo.
+Nel PoC l’amministratore o l’Approvatore fatture autorizza l’intero importo della fattura. Il sistema verifica lato server la validità dei dati e l’eventuale esistenza di una disposizione già associata. Quando l’approvazione crea una nuova disposizione, l’API salva insieme il pagamento in stato `Authorized`, il relativo evento iniziale, il job pianificato e la notifica di autorizzazione. L’esecuzione finanziaria avviene nel passaggio successivo.
 
 ### Scenari di approvazione
 

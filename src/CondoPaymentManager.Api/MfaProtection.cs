@@ -40,7 +40,7 @@ internal sealed class MfaProtection
 // Identity serializes recovery codes as one token. Protect that value at the store boundary,
 // keeping the framework's generation, comparison and redemption logic intact.
 internal sealed class ProtectedUserStore(PaymentDbContext database, MfaProtection protection)
-    : UserOnlyStore<ApplicationUser, PaymentDbContext, Guid>(database)
+    : UserStore<ApplicationUser, IdentityRole<Guid>, PaymentDbContext, Guid>(database)
 {
     public override Task SetTokenAsync(ApplicationUser user, string loginProvider, string name, string? value,
         CancellationToken cancellationToken) =>

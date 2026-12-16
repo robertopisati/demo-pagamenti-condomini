@@ -1,6 +1,12 @@
 # Suite Postman del Condo Payment Manager
 
-La collection comprende le operazioni REST di Payment Management e dello storico notifiche, oltre al controllo del documento OpenAPI. Le prove usano l’API in Development, un database locale con dati sintetici e l’account `admin@condopaymentmanager.test`.
+La collection comprende le operazioni REST di Payment Management e dello storico notifiche, oltre al controllo del documento OpenAPI. Le prove usano l’API in Development, un database locale con dati sintetici e i due account demo.
+
+## Prova con due ruoli
+
+Configura i due account con la [guida Authenticator](../../README.md#prima-configurazione-di-authenticator). Per la suite completa o per la sola cartella **Invoice Approvals** compila in Local le credenziali amministrative indicate sotto e `approverEmail`, `approverPassword` e uno solo tra `approverTotp` e `approverRecoveryCode`. Usa un codice fresco per ciascun utente. I login salvano separatamente `accessToken` e `approverToken`. Non esportare né versionare valori locali.
+
+La cartella registra una fattura con l’amministratore, verifica la notifica personale e i dati disponibili all’approvatore, prova i divieti e approva con il secondo JWT. Verifica la ricevuta limitata al solo `invoiceId`, il successivo 404 e l’avviso amministrativo. Per eseguire il solo flusso originale seleziona **End-to-End** con le credenziali amministrative.
 
 ## Avvio
 
@@ -70,7 +76,7 @@ Esegui le richieste dipendenti nell’ordine della cartella. In particolare, pro
 ## Scadenza, permessi e concorrenza
 
 - **Token scaduto.** Dopo un login riuscito copia localmente il token in `expiredAccessToken`. Attendi oltre 15 minuti dall’emissione e invia **Authorization → Rifiuta token scaduto (manuale)**. Attendi `401` con challenge Bearer. Se il valore è vuoto, il Runner salta questa richiesta.
-- **Permesso insufficiente.** Il `403` richiede un JWT valido per un soggetto privo del permesso amministratore. Il solo account demo emette token autorizzati. Il test xUnit `RejectsInvalidCredentialsAndEnforcesPolicy` copre anche il soggetto senza permesso.
+- **Permesso insufficiente.** La cartella **Invoice Approvals** verifica il 403 con il JWT dell’approvatore su anagrafiche, registrazione e pagamenti.
 - **Lockout e rate limiting.** I test xUnit verificano il blocco dopo cinque errori di password o di secondo fattore e il limite di dieci richieste di login al minuto per IP. La suite manuale usa credenziali incomplete o un’email sconosciuta; attendi il reset della finestra se più esecuzioni ravvicinate raggiungono il limite.
 - **Concorrenza reale.** Il retry Postman è sequenziale. `ConcurrentAndRepeatedApprovalsReturnSamePaymentAndOneEventAndJob` sincronizza due approvazioni concorrenti su SQL Server. Il rollback è verificato da `FailedJobInsertRollsBackApprovalAndReturnsGenericProblem`.
 
