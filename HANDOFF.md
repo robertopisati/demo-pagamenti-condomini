@@ -1,5 +1,13 @@
 # Passaggio di consegne
 
+## M8.3 — Document Integration Design — 2026-12-16
+
+- Chiusura di M8.3 approvata il 16 dicembre 2026 con autorizzazione a commit, push e PR verso main. Dopo `git fetch origin main` verificata con `git branch -r --contains` l’integrazione di M8.1 e M8.2 (PR #15 e #16). Creato `docs/m8-document-integration` da `origin/main` a `e690314`. Tag `v1.0.0-poc` invariato a `0b7e89f`.
+- Aggiornati ROADMAP.md, DECISIONS.md, README.md, HANDOFF.md, docs/architecture.md e zensical.toml. Nuovo [ADR-0007](docs/adr/0007-document-validation.md). M8.4 raccoglie validazione e workflow, M8.5 qualità e release. Nessuna modifica applicativa, al database o a Postman.
+- Prova locale esclusa da Git in `artifacts/m83`. Eseguiti `dotnet new console`, `dotnet add package miPDFlib --version 1.9.2`, `dotnet list package --include-transitive`, `dotnet run --no-restore`, `dotnet publish --no-restore -o out`, `dotnet out/m83.dll` e `docker run --rm --network none` con runtime .NET 10 e build montata in lettura. La prova genera certificati effimeri a ogni esecuzione e riscrive i due PDF locali. Il generatore idempotente e l’esportazione PFX sono previsti in M8.4.
+- Su Windows e Linux confermati PAdES B-B con campo firma, assenza di firma, CA non attendibile, modifica dei byte firmati e rifiuto di due varianti con byte aggiunti. Il primo tentativo senza CRL ha dato `RevocationUnknown`. Con CRL firmata e sorgente locale il verdetto è `Passed`. Occorre anche confrontare la lunghezza della revisione con quella del file, inclusi gli spazi finali.
+- `zensical build --clean --strict` e `git diff --check` superati. Nessuna esecuzione della suite applicativa per questa attività documentale. Da verificare manualmente in PDFgear il campo e le proprietà. Il merge richiede autorizzazione separata. In M8.4 verificare con xUnit e Postman su database isolati anche CRL assente o scaduta, errori HTTPS, autorizzazioni REST, concorrenza, notifiche e regressioni finanziarie in locale e Compose.
+
 ## M8.2 — Role-Based Authorization — 2026-12-16
 
 - Chiusura di M8.2 approvata il 16 dicembre 2026 su `feature/m8-authorization`. M8.1 integrata con PR #15. Verificati `git fetch origin main`, `git merge-base --is-ancestor fea1151 origin/main` e aggiornamento di `main` via `git merge --ff-only origin/main` a `76995a4`. Branch creato da questa base e tag `v1.0.0-poc` invariato a `0b7e89f`. Autorizzati commit, push e PR indipendente verso `main`.

@@ -38,6 +38,8 @@ Il progetto nasce come *conversation starter* per discutere le scelte tecniche d
 
 M8.2 aggiunge l’**Approvatore fatture** e le [autorizzazioni per ruolo](docs/adr/0006-authorization.md). La [guida demo](notes/demo.md) descrive sia il percorso amministrativo sia quello con due utenti.
 
+M8.3 definisce la [verifica dei PDF firmati](docs/adr/0007-document-validation.md) prevista per M8.4. La versione attuale continua a registrare le fatture senza allegato. L’avvio resta invariato.
+
 M8.1 aggiunge l’[accesso a due fattori](#prima-configurazione-di-authenticator) obbligatorio per il portale, le API e SignalR. Per aggiornare un ambiente esistente consulta [Aggiornamento e ripristino](#aggiornamento-e-ripristino).
 
 Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management, il Worker CLI per il Payment Processing simulato e il portale web con notifiche in tempo reale.
