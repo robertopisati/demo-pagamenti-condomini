@@ -1,5 +1,7 @@
 # Architettura applicativa
 
+Per l’estensione prevista in M8.4, vedere [Verifica documentale prima dell’approvazione](adr/0007-document-validation.md). Il simulatore documentale è ancora in fase di progettazione.
+
 Il **single-tenant** è una semplificazione del PoC. Un unico studio gestisce più condomini. La [matrice RBAC](adr/0006-authorization.md) definisce i privilegi dei due utenti dello studio.
 
 ## Obiettivi e approccio
