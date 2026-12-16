@@ -10,6 +10,7 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
     public DbSet<DemoUser> DemoUsers => Set<DemoUser>();
     public DbSet<Condo> Condos => Set<Condo>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<InvoiceDocument> InvoiceDocuments => Set<InvoiceDocument>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentEvent> PaymentEvents => Set<PaymentEvent>();
@@ -25,6 +26,18 @@ public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<InvoiceDocument>(entity =>
+        {
+            entity.HasKey(x => x.InvoiceId);
+            entity.HasOne<Invoice>().WithOne(x => x.Document)
+                .HasForeignKey<InvoiceDocument>(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(x => x.FileName).HasMaxLength(128);
+            entity.Property(x => x.Sha256).HasColumnType("binary(32)").IsConcurrencyToken();
+            entity.Property(x => x.Status).HasMaxLength(16).IsConcurrencyToken();
+            entity.Property(x => x.ReasonCode).HasMaxLength(32);
+            foreach (var name in new[] { "Original", "FileName", "Sha256" })
+                entity.Property(name).Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Throw);
+        });
         modelBuilder.Entity<UsedAuthenticatorCode>(entity =>
         {
             entity.ToTable("UsedAuthenticatorCodes");

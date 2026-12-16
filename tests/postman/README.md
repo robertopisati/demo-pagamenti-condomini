@@ -2,6 +2,17 @@
 
 La collection comprende le operazioni REST di Payment Management e dello storico notifiche, oltre al controllo del documento OpenAPI. Le prove usano l’API in Development, un database locale con dati sintetici e i due account demo.
 
+## PDF locali
+
+Dopo il provisioning indicato nel README, avvia in un terminale separato `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Start-LocalValidation.ps1` per il profilo SDK. Compose include già il simulatore. Incolla in Local i risultati di questi comandi rispettivamente in `signedPdf` e `unsignedPdf`. Aggiornali dopo ogni rigenerazione.
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .demo/documents/invoice-signed.pdf)))
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .demo/documents/invoice-unsigned.pdf)))
+```
+
+Invoice Approvals verifica anche il download prima dell’approvazione, il rifiuto della fattura senza firma e la sua assenza dalle notifiche e dalla lista.
+
 ## Prova con due ruoli
 
 Configura i due account con la [guida Authenticator](../../README.md#prima-configurazione-di-authenticator). Per la suite completa o per la sola cartella **Invoice Approvals** compila in Local le credenziali amministrative indicate sotto e `approverEmail`, `approverPassword` e uno solo tra `approverTotp` e `approverRecoveryCode`. Usa un codice fresco per ciascun utente. I login salvano separatamente `accessToken` e `approverToken`. Non esportare né versionare valori locali.

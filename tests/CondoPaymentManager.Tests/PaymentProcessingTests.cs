@@ -223,9 +223,9 @@ public sealed class PaymentProcessingTests
         await using var db = database.Open();
         var condo = await db.Condos.FirstAsync();
         var supplier = await db.Suppliers.FirstAsync();
-        var management = new PaymentManagementService(new EfPaymentManagementStore(db), clock);
+        var management = new PaymentManagementService(new EfPaymentManagementStore(db), clock, new TestDocuments());
         var registration = await management.RegisterAsync(new RegisterInvoice(condo.Id, supplier.Id,
-            Guid.NewGuid().ToString("N"), 42.12m, new DateOnly(2030, 7, future ? 16 : 14)), condo.UserId, default);
+            Guid.NewGuid().ToString("N"), 42.12m, new DateOnly(2030, 7, future ? 16 : 14), "demo.pdf", TestDocuments.Signed), condo.UserId, default);
         return (await management.ApproveAsync(registration.Invoice!.Id, Guid.NewGuid(), condo.UserId, default))!;
     }
 

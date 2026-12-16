@@ -1,6 +1,6 @@
 # Architettura applicativa
 
-Per l’estensione prevista in M8.4, vedere [Verifica documentale prima dell’approvazione](adr/0007-document-validation.md). Il simulatore documentale è ancora in fase di progettazione.
+La [verifica documentale](adr/0007-document-validation.md) usa un simulatore HTTPS separato, senza accesso a SQL Server.
 
 Il **single-tenant** è una semplificazione del PoC. Un unico studio gestisce più condomini. La [matrice RBAC](adr/0006-authorization.md) definisce i privilegi dei due utenti dello studio.
 
@@ -21,6 +21,7 @@ flowchart TD
   C --> I[Infrastructure / EF Core]
   C --> B[Adapter pagamento simulato]
   I --> D[(SQL Server 2025)]
+  I -->|HTTPS e PDF| V[DocumentValidationSimulator]
   B -->|Persistenza separata logicamente| D
   D --> P[Dispatcher notifiche nella API]
   P -->|SignalR| W
@@ -127,6 +128,7 @@ La soluzione `CondoPaymentManager.sln` raccoglie i progetti. Core definisce domi
 | GET | /api/condos | Lista condomini |
 | GET | /api/suppliers | Lista fornitori |
 | GET / POST | /api/invoices | Elenco / registrazione di una fattura |
+| GET | /api/invoice-approvals/{id}/document | PDF originale per amministratore o approvatore autorizzato |
 | GET | /api/invoices/{id} | Dettaglio fattura |
 | POST | /api/invoices/{id}/approve | Crea una disposizione autorizzata o restituisce quella esistente |
 | GET | /api/payments | Elenco disposizioni e stati |
@@ -149,8 +151,8 @@ Le scelte principali sono riepilogate negli [ADR](adr/0001-modular-monolith.md);
 
 ## API per l’approvazione
 
-- `GET /api/invoice-approvals` seleziona in SQL solo fatture senza disposizione. Include numero, importo, scadenza, data di registrazione e nomi di condominio e fornitore.
+- `GET /api/invoice-approvals` seleziona in SQL solo fatture validate senza disposizione. Include numero, importo, scadenza, data di registrazione e nomi di condominio e fornitore.
 - `GET /api/invoice-approvals/{id}` applica lo stesso filtro al dettaglio.
 - `POST /api/invoice-approvals/{id}/approve` restituisce solo `invoiceId` se la correlazione generata dal server coincide con quella dell’evento vincente. Una fattura assente o già approvata dà 404 sul dettaglio e sul comando, anche in caso di concorrenza. La rotta amministrativa conserva il contratto idempotente originale.
 
-La registrazione salva insieme fattura e notifica all’approvatore. Il dispatcher usa il destinatario persistito. L’autorizzazione genera una notifica all’amministratore indipendentemente dal ruolo che ha eseguito il comando.
+Il JSON di registrazione richiede `fileName` e `pdf` in Base64. Il limite è 8 MiB per la richiesta e 5 MiB per il PDF decodificato. Un PDF assente, illeggibile o cifrato dà 400. La registrazione salva fattura e originale in attesa. Una verifica conclusa dopo il salvataggio produce 201 anche con esito negativo o indisponibile. Consultare `documentStatus` e `reasonCode`. Solo l’esito positivo viene salvato insieme alla notifica all’approvatore. Il dispatcher usa il destinatario persistito. L’autorizzazione genera una notifica all’amministratore indipendentemente dal ruolo che ha eseguito il comando.

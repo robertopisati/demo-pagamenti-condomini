@@ -36,6 +36,59 @@ public sealed class DataLayerTests
     }
 
     [SqlServerFact]
+    public async Task ValidationRequiresOriginalDigestAndPendingState()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.Open();
+        var ids = await context.Invoices.Select(i => i.Id).ToArrayAsync();
+        foreach (var id in ids)
+        {
+            var pdf = TestDocuments.Signed;
+            context.InvoiceDocuments.Add(new InvoiceDocument
+            {
+                InvoiceId = id, Original = pdf, FileName = "demo.pdf",
+                Sha256 = System.Security.Cryptography.SHA256.HashData(pdf),
+            });
+        }
+        await context.SaveChangesAsync();
+        var store = new EfPaymentManagementStore(context);
+        var invoices = await context.Invoices.Include(i => i.Document).ToListAsync();
+        var result = new DocumentResult("Valid", "SignatureValid", DateTimeOffset.UtcNow);
+        // Simulate two stale responses. Neither may publish a notice.
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE InvoiceDocuments SET Sha256 = {new byte[32]} WHERE InvoiceId = {invoices[0].Id}");
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE InvoiceDocuments SET Status = 'Unavailable' WHERE InvoiceId = {invoices[1].Id}");
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            store.CompleteValidationAsync(invoices[0], result, default));
+        context.ChangeTracker.Clear();
+        var stale = invoices[1];
+        context.Attach(stale);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            store.CompleteValidationAsync(stale, result, default));
+        Assert.False(await context.Notifications.AnyAsync());
+        Assert.Empty(await store.PendingInvoicesAsync(null, default));
+    }
+
+    [SqlServerFact]
+    public async Task LegacyInvoicesRetainHistoryButCannotBeApprovedWithoutDocuments()
+    {
+        await using var database = await TestDatabase.CreateAsync("20261216191208_InvoiceApproverRoles");
+        await using var context = database.Open();
+        var ids = await context.Invoices.Select(i => i.Id).ToArrayAsync();
+        var payment = AddPayment(context, ids[0]);
+        await context.SaveChangesAsync();
+        await context.Database.MigrateAsync();
+        Assert.Equal(payment.Id, (await context.Payments.SingleAsync()).Id);
+        Assert.Equal(ids.Length, await context.Invoices.CountAsync());
+        var store = new EfPaymentManagementStore(context);
+        Assert.Empty(await store.PendingInvoicesAsync(null, default));
+        var service = new PaymentManagementService(store, TimeProvider.System, new TestDocuments());
+        Assert.Null(await service.ApproveAsync(ids[1], Guid.NewGuid(), DemoUser.AdministratorId, default));
+        Assert.False(await context.InvoiceDocuments.AnyAsync());
+    }
+
+    [SqlServerFact]
     public async Task MigrationsCreateSchemaAndDeterministicSeed()
     {
         await using var database = await TestDatabase.CreateAsync();

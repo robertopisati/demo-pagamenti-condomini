@@ -108,6 +108,20 @@ public sealed class RoleAuthorizationTests
         await mobile.StartAsync(deadline.Token);
 
         var request = await ReadSeedRequestAsync(admin);
+        using var rejected = await admin.PostAsJsonAsync("/api/invoices",
+            request with { InvoiceNumber = "UNSIGNED-001", Pdf = TestDocuments.Unsigned });
+        var unsigned = (await rejected.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<InvoiceResponse>())!;
+        Assert.Equal("SignatureMissing", unsigned.ReasonCode);
+        var blocked = $"/api/invoice-approvals/{unsigned.Id}";
+        Assert.Empty((await approver.GetFromJsonAsync<PendingInvoice[]>("/api/invoice-approvals"))!);
+        Assert.Equal(HttpStatusCode.NotFound, (await approver.GetAsync(blocked)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await approver.GetAsync(blocked + "/document")).StatusCode);
+        Assert.Equal(TestDocuments.Unsigned, await admin.GetByteArrayAsync(blocked + "/document"));
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/api/invoices/{unsigned.Id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await approver.PostAsync(blocked + "/approve", null)).StatusCode);
+        Assert.False(await db.Notifications.AnyAsync());
+        Assert.False(await db.Payments.AnyAsync());
+
         using var registration = await admin.PostAsJsonAsync("/api/invoices", request);
         var invoice = (await registration.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<InvoiceResponse>())!;
         var notice = await approverEvents.ReadAsync(deadline.Token);
@@ -118,6 +132,7 @@ public sealed class RoleAuthorizationTests
         Assert.Equal(HttpStatusCode.OK, (await approver.PutAsync($"/api/notifications/{notice.Id}/read", null)).StatusCode);
         var path = $"/api/invoice-approvals/{invoice.Id}";
         Assert.Contains((await approver.GetFromJsonAsync<PendingInvoice[]>("/api/invoice-approvals"))!, x => x.Id == invoice.Id);
+        Assert.Equal(TestDocuments.Signed, await approver.GetByteArrayAsync(path + "/document"));
         var detail = await approver.GetFromJsonAsync<PendingInvoice>(path);
         Assert.Equal(invoice.Amount, detail!.Amount);
         Assert.NotEmpty(detail.Condo);
@@ -129,6 +144,7 @@ public sealed class RoleAuthorizationTests
         var authorized = await adminEvents.ReadAsync(deadline.Token);
         Assert.Equal("Authorized", authorized.Status);
         var payment = await db.Payments.SingleAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await approver.GetAsync(path + "/document")).StatusCode);
         Assert.Equal(payment.Id, authorized.PaymentId);
         Assert.Equal(invoice.Id, payment.InvoiceId);
         Assert.Equal(DemoUser.ApproverId, (await db.PaymentEvents.SingleAsync()).ActorUserId);
@@ -165,6 +181,8 @@ public sealed class RoleAuthorizationTests
         var approverKey = await EnrollAsync(approver, ApproverEmail, ApproverPassword, ApproverCode);
         await LoginAsync(admin, Email, TestPassword, adminKey, DemoUser.AdministratorId, DemoUser.Administrator);
         await LoginAsync(approver, ApproverEmail, ApproverPassword, approverKey, DemoUser.ApproverId, DemoUser.InvoiceApprover);
+        using var created = await admin.PostAsJsonAsync("/api/invoices", await ReadSeedRequestAsync(admin));
+        created.EnsureSuccessStatusCode();
         var invoice = (await approver.GetFromJsonAsync<PendingInvoice[]>("/api/invoice-approvals"))!.First();
         var results = await Task.WhenAll(admin.PostAsync($"/api/invoices/{invoice.Id}/approve", null),
             approver.PostAsync($"/api/invoice-approvals/{invoice.Id}/approve", null));
@@ -174,6 +192,6 @@ public sealed class RoleAuthorizationTests
         Assert.True(actor == DemoUser.AdministratorId || actor == DemoUser.ApproverId);
         Assert.Equal(actor == DemoUser.ApproverId ? HttpStatusCode.OK : HttpStatusCode.NotFound, results[1].StatusCode);
         Assert.Equal((await db.Payments.SingleAsync()).Id, (await db.Jobs.SingleAsync()).PaymentId);
-        Assert.Equal(DemoUser.AdministratorId, (await db.Notifications.SingleAsync()).UserId);
+        Assert.Equal(DemoUser.AdministratorId, (await db.Notifications.SingleAsync(n => n.PaymentEventId != null)).UserId);
     }
 }

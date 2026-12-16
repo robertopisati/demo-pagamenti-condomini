@@ -11,6 +11,7 @@ erDiagram
  USERS ||--o{ NOTIFICATIONS : receives
  CONDOS ||--o{ INVOICES : receives
  SUPPLIERS ||--o{ INVOICES : issues
+ INVOICES ||--o| INVOICE_DOCUMENTS : stores
  INVOICES ||--o| PAYMENTS : generates
  PAYMENTS ||--o{ PAYMENT_EVENTS : records
  PAYMENTS ||--o{ JOBS : schedules
@@ -25,11 +26,14 @@ erDiagram
 | Condos | user_id FK, name |
 | Suppliers | name, external_code unique |
 | Invoices | condo_id FK, supplier_id FK, invoice_number, amount, due_date, created_at, RegisteredByUserId FK opzionale |
+| InvoiceDocuments | InvoiceId PK e FK, FileName, Original varbinary(max), Sha256 binary(32), Status, ReasonCode e ValidatedAtUtc opzionali |
 | Payments | invoice_id FK unique, amount, currency, status, scheduled_at, idempotency_key unique, provider_reference nullable, row_version (`rowversion`), updated_at |
 | PaymentEvents | payment_id FK, previous_status nullable, new_status, event_type, correlation_id, created_at, ActorUserId FK opzionale |
 | Notifications | user_id FK, payment_event_id FK nullable, invoice_id FK nullable, message, created_at, dispatched_at nullable, read_at nullable |
 | Jobs | payment_id FK, kind, status, available_at, lease_until, claim_token, attempts |
 | MockTransactions | payment_id FK unique, idempotency_key unique, amount, outcome, provider_reference unique, created_at |
+
+La migrazione `InvoiceDocuments` conserva lo storico senza inventare esiti per gli allegati mancanti. Stato e impronta sono token di concorrenza EF. Il passaggio da `Pending` a `Valid` e l’avviso all’approvatore condividono la stessa transazione.
 
 La migrazione M3bis aggiunge le tabelle ASP.NET Core Identity. La chiave primaria di `AspNetUsers` è anche una FK verso `users`. Identity gestisce hash, nome utente normalizzato, contatori di accesso e lockout. Lo store include le tabelle standard per claim, login e token. Le nuove colonne di audit sono opzionali per conservare i record precedenti e per gli eventi automatici senza attore utente. Il seed crea il profilo applicativo in `users`. Il provisioning dell’API crea l’account di accesso dopo la migrazione e salva l’hash della password scelta. [ADR-0004](adr/0004-authentication.md)
 

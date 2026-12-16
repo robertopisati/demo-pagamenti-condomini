@@ -94,13 +94,26 @@ if ($payments) { throw 'The delivery smoke test requires an isolated database wi
 
 $condos = Invoke-DemoRequest '/api/condos' -Token $token | ConvertFrom-Json
 $suppliers = Invoke-DemoRequest '/api/suppliers' -Token $token | ConvertFrom-Json
+$unsigned = Invoke-DemoRequest '/api/invoices' -Method POST -Token $token -Body @{
+    condoId = $condos[0].id
+    supplierId = $suppliers[0].id
+    fileName = 'invoice-unsigned.pdf'
+    pdf = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path '.demo/documents/invoice-unsigned.pdf')))
+    invoiceNumber = "CI-U-$([Guid]::NewGuid().ToString('N'))"
+    amount = 125
+    dueDate = '2020-01-15'
+} | ConvertFrom-Json
+if ($unsigned.reasonCode -ne 'SignatureMissing') { throw 'Unsigned invoice was not rejected.' }
 $invoice = Invoke-DemoRequest '/api/invoices' -Method POST -Token $token -Body @{
     condoId = $condos[0].id
     supplierId = $suppliers[0].id
+    fileName = 'invoice-signed.pdf'
+    pdf = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path '.demo/documents/invoice-signed.pdf')))
     invoiceNumber = "CI-$([Guid]::NewGuid().ToString('N'))"
     amount = 42.85
     dueDate = [DateTime]::UtcNow.AddDays(-1).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 } | ConvertFrom-Json
+if ($invoice.documentStatus -ne 'Valid') { throw 'Signed invoice validation failed.' }
 $pending = Invoke-DemoRequest '/api/notifications' -Token $reviewer.accessToken | ConvertFrom-Json
 if ($pending.items[0].invoiceId -ne $invoice.id -or $pending.items[0].paymentId) { throw 'Invalid invoice notice.' }
 $receipt = Invoke-DemoRequest "/api/invoice-approvals/$($invoice.id)/approve" -Method POST -Token $reviewer.accessToken | ConvertFrom-Json

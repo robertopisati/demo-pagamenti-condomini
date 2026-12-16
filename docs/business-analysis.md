@@ -12,7 +12,7 @@ Immaginiamo quindi uno strumento che raccolga queste informazioni e permetta all
 
 |Attore|Ruolo nello scenario|
 |-|-|
-|Approvatore fatture|Riceve gli avvisi di registrazione, valuta le fatture in attesa e può approvarle per tutti i condomini dello studio.|
+|Approvatore fatture|Riceve gli avvisi di validazione positiva, valuta le fatture validate in attesa e può approvarle per tutti i condomini dello studio.|
 |Amministratore|Consulta le anagrafiche, registra le fatture, verifica i dati e autorizza i pagamenti; controlla gli esiti e le anomalie.|
 |Condominio|Soggetto a cui è attribuita la spesa; ha più fatture e fornitori.|
 |Fornitore|Emette la fattura ed è il beneficiario del pagamento. Non dispone di accesso al sistema.|
@@ -43,7 +43,7 @@ Un rifiuto definitivo è distinto da un'interruzione di comunicazione. Nel secon
 
 ## Esempio end-to-end
 
-Una fattura di 450 euro per le pulizie del Condominio Verdi scade oggi. Un amministratore la registra dal desktop. Lo stesso amministratore accede con l’account dimostrativo anche nella vista mobile, dove consulta e approva la fattura. Il processo automatico la prende in carico, il servizio simulato registra l'esito positivo e il portale mostra il pagamento eseguito. Su entrambe le viste compare la notifica; il riferimento del pagamento e la cronologia rimangono consultabili.
+Una fattura di 450 euro per le pulizie del Condominio Verdi scade oggi. Un amministratore la registra dal desktop con un PDF firmato e verifica l’esito positivo. Lo stesso amministratore accede con l’account dimostrativo anche nella vista mobile, dove consulta e approva la fattura. Il processo automatico la prende in carico, il servizio simulato registra l'esito positivo e il portale mostra il pagamento eseguito. Su entrambe le viste compare la notifica; il riferimento del pagamento e la cronologia rimangono consultabili.
 
 Se si ripete l'elaborazione, non deve comparire un secondo movimento. Se invece la risposta del servizio viene persa dopo l'accettazione, l'amministratore vede l'esito incerto fino alla verifica. Questi scenari mostrano il valore della soluzione: separare responsabilità, ridurre attività ripetitive e rendere affidabile e visibile il percorso della disposizione.
 

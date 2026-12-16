@@ -13,6 +13,9 @@ scripts:
       pm.test("Notifica fattura (HTTP 200)", () => {
           pm.response.to.have.status(200);
           const id = pm.environment.get("invoiceId");
+          const items = pm.response.json().items;
+          pm.expect(items.filter(x => x.invoiceId === id)).to.have.lengthOf(1);
+          pm.expect(items.some(x => x.invoiceId === pm.environment.get("unsignedId"))).to.equal(false);
           pm.expect(pm.response.json().items.some(x => x.invoiceId === id && !x.paymentId && !x.status)).to.equal(true);
       });
     language: text/javascript

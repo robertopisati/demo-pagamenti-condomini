@@ -8,6 +8,8 @@ body:
   type: json
   content: |-
     {
+      "fileName": "invoice-signed.pdf",
+      "pdf": "{{signedPdf}}",
       "condoId": "{{condoId}}",
       "supplierId": "{{supplierId}}",
       "invoiceNumber": "{{invoiceNumber}}",
@@ -25,6 +27,7 @@ scripts:
       pm.test("Fattura sintetica già dovuta", () => {
           pm.response.to.have.status(201);
           const row = pm.response.json();
+          pm.expect(row.documentStatus).to.equal("Valid");
           pm.expect(row.invoiceNumber).to.equal(pm.environment.get("invoiceNumber"));
           pm.expect(row.dueDate).to.equal("2020-01-15");
           pm.expect(row.registeredByUserId).to.be.a("string").and.not.empty;

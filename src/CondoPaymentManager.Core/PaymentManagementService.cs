@@ -1,10 +1,10 @@
 namespace CondoPaymentManager.Core;
 
-public sealed record RegisterInvoice(Guid CondoId, Guid SupplierId, string? InvoiceNumber, decimal Amount, DateOnly DueDate);
+public sealed record RegisterInvoice(Guid CondoId, Guid SupplierId, string? InvoiceNumber, decimal Amount, DateOnly DueDate, string? FileName, byte[]? Pdf);
 
 public sealed record InvoiceRegistration(Invoice? Invoice, IReadOnlyDictionary<string, string[]> Errors, bool IsDuplicate = false);
 
-public sealed class PaymentManagementService(IPaymentManagementStore store, TimeProvider clock)
+public sealed class PaymentManagementService(IPaymentManagementStore store, TimeProvider clock, IDocumentValidator validator)
 {
     private static readonly TimeZoneInfo Rome = TimeZoneInfo.FindSystemTimeZoneById("Europe/Rome");
 
@@ -61,9 +61,25 @@ public sealed class PaymentManagementService(IPaymentManagementStore store, Time
             return new InvoiceRegistration(null, errors);
         }
 
+        var fileName = Path.GetFileName(request.FileName?.Replace('\\', '/'))?.Trim();
+        if (fileName is not { Length: > 4 and <= 128 } || fileName.Any(char.IsControl) ||
+            !fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ||
+            request.Pdf is not { Length: > 0 and <= InvoiceDocument.MaxBytes } pdf || !validator.IsReadable(pdf))
+        {
+            errors["pdf"] = ["Allegare un PDF leggibile e non cifrato di massimo 5 MiB."];
+            return new InvoiceRegistration(null, errors);
+        }
+
+        var id = Guid.NewGuid();
+        var document = new InvoiceDocument
+        {
+            InvoiceId = id, FileName = fileName, Original = pdf,
+            Sha256 = System.Security.Cryptography.SHA256.HashData(pdf),
+        };
         var invoice = new Invoice
         {
-            Id = Guid.NewGuid(),
+            Id = id,
+            Document = document,
             CondoId = request.CondoId,
             SupplierId = request.SupplierId,
             InvoiceNumber = number!,
@@ -73,9 +89,12 @@ public sealed class PaymentManagementService(IPaymentManagementStore store, Time
             RegisteredByUserId = actorUserId,
         };
 
-        return await store.TryAddInvoiceAsync(invoice, cancellationToken)
-            ? new InvoiceRegistration(invoice, errors)
-            : new InvoiceRegistration(null, errors, IsDuplicate: true);
+        if (!await store.TryAddInvoiceAsync(invoice, cancellationToken))
+            return new InvoiceRegistration(null, errors, IsDuplicate: true);
+
+        var result = await validator.ValidateAsync(document, cancellationToken);
+        await store.CompleteValidationAsync(invoice, result, cancellationToken);
+        return new InvoiceRegistration(invoice, errors);
     }
 
     public async Task<Payment?> ApproveAsync(Guid invoiceId, Guid correlationId, Guid actorUserId, CancellationToken cancellationToken)
@@ -87,7 +106,7 @@ public sealed class PaymentManagementService(IPaymentManagementStore store, Time
         }
 
         var invoice = await store.FindInvoiceAsync(invoiceId, cancellationToken);
-        if (invoice is null)
+        if (invoice?.Document?.Status != "Valid")
         {
             return null;
         }

@@ -8,6 +8,8 @@ body:
   type: json
   content: |-
     {
+      "fileName": "invoice-signed.pdf",
+      "pdf": "{{signedPdf}}",
       "condoId": "{{condoId}}",
       "supplierId": "{{supplierId}}",
       "invoiceNumber": "{{invoiceNumber}}",
@@ -25,6 +27,7 @@ scripts:
       pm.test("HTTP 201", () => pm.response.to.have.status(201));
       pm.test("Fattura persistita, Location e attore di registrazione", () => {
           const row = pm.response.json();
+          pm.expect(row.documentStatus).to.equal("Valid");
           pm.expect(row.id).to.match(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
           pm.expect(row.condoId).to.equal(pm.environment.get("condoId"));
           pm.expect(row.supplierId).to.equal(pm.environment.get("supplierId"));

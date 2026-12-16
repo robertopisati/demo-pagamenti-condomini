@@ -43,10 +43,28 @@ services:
         condition: service_healthy
     logging: *logging
 
+  validation:
+    build:
+      context: .
+      target: validation
+    env_file: ./.demo/documents/server.env
+    environment:
+      Kestrel__Endpoints__Simulator__Url: https://0.0.0.0:5444
+      Kestrel__Endpoints__Simulator__Certificate__Path: /run/https.pfx
+      TrustDirectory: /run/trust
+    volumes:
+      - ./.demo/documents/https.pfx:/run/https.pfx:ro
+      - ./.demo/documents/trust:/run/trust:ro
+    networks: [documents]
+    logging: *logging
+
   web:
     <<: *web-image
+    env_file: ./.demo/documents/client.env
     environment:
       <<: *database
+      Documents__Url: https://validation:5444
+      Documents__TlsCertificate: /run/demo/validation.cer
       ASPNETCORE_ENVIRONMENT: Production
       Kestrel__Endpoints__Demo__Url: https://0.0.0.0:5443
       Kestrel__Endpoints__Demo__Certificate__Path: /run/demo/https.pfx
@@ -64,6 +82,7 @@ services:
     ports:
       - "${DEMO_BIND_IP:-127.0.0.1}:${DEMO_HTTPS_PORT:-5443}:5443"
     volumes:
+      - ./.demo/documents/https.cer:/run/demo/validation.cer:ro
       - type: bind
         source: ./.demo/protection.pfx
         target: /run/demo/protection.pfx
@@ -87,8 +106,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    networks: [edge, database]
+    networks: [edge, database, documents]
     depends_on:
+      validation:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
       sqlserver:
@@ -117,6 +138,8 @@ services:
 
 networks:
   edge:
+  documents:
+    internal: true
   database:
     internal: true
 

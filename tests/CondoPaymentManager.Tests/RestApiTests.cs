@@ -30,7 +30,7 @@ public sealed class RestApiTests
         using var response = await client.PostAsJsonAsync("/api/invoices", new
         {
             request.CondoId, request.SupplierId, request.InvoiceNumber, request.Amount, request.DueDate,
-            RegisteredByUserId = Guid.NewGuid(),
+            request.FileName, request.Pdf, RegisteredByUserId = Guid.NewGuid(),
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var invoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
@@ -51,6 +51,38 @@ public sealed class RestApiTests
     }
 
     [SqlServerFact]
+    public async Task UnavailableValidatorPreservesOriginalButBlocksApprovalAndNotification()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var factory = OpenApi(database);
+        await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddHttpClient<IDocumentValidator, DocumentValidator>()).UseSetting("Documents:Url", ""));
+        using var client = await SignInAsync(app);
+        var request = await ReadSeedRequestAsync(client);
+        using var malformed = await client.PostAsJsonAsync("/api/invoices",
+            request with { Pdf = "%PDF-1.7\n%%EOF"u8.ToArray() });
+        await AssertProblemAsync(malformed, HttpStatusCode.BadRequest, "pdf");
+
+        using var response = await client.PostAsJsonAsync("/api/invoices",
+            request with { FileName = "../demo.pdf" });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var invoice = (await response.Content.ReadFromJsonAsync<InvoiceResponse>())!;
+        Assert.Equal("Unavailable", invoice.DocumentStatus);
+        using var approval = await client.PostAsync($"/api/invoices/{invoice.Id}/approve", null);
+        Assert.Equal(HttpStatusCode.NotFound, approval.StatusCode);
+        await using var db = database.Open();
+        var document = await db.InvoiceDocuments.SingleAsync();
+        Assert.Equal("demo.pdf", document.FileName);
+        Assert.Equal(request.Pdf, document.Original);
+        Assert.Equal(SHA256.HashData(request.Pdf!), document.Sha256);
+        Assert.False(await db.Notifications.AnyAsync());
+        Assert.False(await db.Payments.AnyAsync());
+        document.Original[0] ^= 1;
+        db.Entry(document).Property(x => x.Original).IsModified = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+    }
+
+    [SqlServerFact]
     public async Task InvalidInputDuplicateAndMissingResourcesReturnProblemDetails()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -68,6 +100,8 @@ public sealed class RestApiTests
         await AssertProblemAsync(unknownSupplier, HttpStatusCode.BadRequest, "supplierId");
         using var invalidNumber = await client.PostAsJsonAsync("/api/invoices", request with { InvoiceNumber = new string('X', 65) });
         await AssertProblemAsync(invalidNumber, HttpStatusCode.BadRequest, "invoiceNumber");
+        using var noPdf = await client.PostAsJsonAsync("/api/invoices", request with { Pdf = null });
+        Assert.Equal(HttpStatusCode.BadRequest, noPdf.StatusCode);
         using var noDate = await client.PostAsJsonAsync("/api/invoices", request with { DueDate = default });
         await AssertProblemAsync(noDate, HttpStatusCode.BadRequest, "dueDate");
 
@@ -148,7 +182,7 @@ public sealed class RestApiTests
     }
 
     [SqlServerFact]
-    public async Task FailedInvoiceNotificationRollsBackRegistration()
+    public async Task FailedInvoiceNotificationRollsBackValidation()
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.Open();
@@ -165,7 +199,7 @@ public sealed class RestApiTests
         var request = await ReadSeedRequestAsync(client);
         using var response = await client.PostAsJsonAsync("/api/invoices", request);
         await AssertProblemAsync(response, HttpStatusCode.InternalServerError);
-        Assert.False(await context.Invoices.AnyAsync(i => i.InvoiceNumber == request.InvoiceNumber!.Trim()));
+        Assert.Equal("Pending", (await context.InvoiceDocuments.SingleAsync()).Status);
         Assert.Empty(await context.Notifications.ToListAsync());
     }
 
@@ -175,6 +209,9 @@ public sealed class RestApiTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.Open();
         var invoice = await context.Invoices.OrderBy(x => x.Id).FirstAsync();
+
+        context.InvoiceDocuments.Add(TestDocuments.Valid(invoice.Id));
+        await context.SaveChangesAsync();
 
         // Fail the job write after the payment insert on this disposable database.
         await context.Database.ExecuteSqlRawAsync(
@@ -265,6 +302,7 @@ public sealed class RestApiTests
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
+            builder.ConfigureServices(services => services.AddSingleton<IDocumentValidator, TestDocuments>());
             builder.ConfigureAppConfiguration((_, configuration) =>
             {
                 var settings = new Dictionary<string, string?>
@@ -320,7 +358,7 @@ public sealed class RestApiTests
         var suppliers = await client.GetFromJsonAsync<SupplierResponse[]>("/api/suppliers");
         Assert.Equal(2, condos!.Length);
         Assert.Equal(2, suppliers!.Length);
-        return new RegisterInvoiceRequest(condos[0].Id, suppliers[0].Id, "  API-001  ", 42.12m, new DateOnly(2030, 7, 15));
+        return new RegisterInvoiceRequest(condos[0].Id, suppliers[0].Id, "  API-001  ", 42.12m, new DateOnly(2030, 7, 15), "demo.pdf", TestDocuments.Signed);
     }
 
     private static async Task AssertProblemAsync(

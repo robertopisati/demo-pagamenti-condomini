@@ -1,5 +1,7 @@
 # Sicurezza e affidabilità
 
+La [validazione dei documenti](adr/0007-document-validation.md) usa un token tecnico distinto dai JWT degli utenti. HTTPS verifica nome host e certificato del simulatore. Le chiavi private della CA e del firmatario restano fuori dai container. Il PDF è trattato come input non attendibile, con limiti di dimensione e controllo di leggibilità. Questi controlli non costituiscono una scansione antivirus. Autorizzazione e stato della fattura sono verificati a ogni download. Un errore tecnico blocca l’approvazione anche per l’amministratore.
+
 Il single-tenant è una semplificazione del PoC. Il controllo lato server applica il minimo privilegio tra utenti dello stesso studio. Un JWT assente o non valido produce 401. Un ruolo insufficiente produce 403. La lettura di una notifica altrui restituisce 404. Elenco, cursori, contatori e aggiornamenti SignalR usano l’identità autenticata. La navigazione Blazor riflette le autorizzazioni. La registrazione e l’approvazione possono essere eseguite dalla stessa persona.
 
 ## Controlli del PoC

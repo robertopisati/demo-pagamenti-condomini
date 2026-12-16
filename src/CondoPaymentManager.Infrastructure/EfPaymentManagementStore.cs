@@ -16,7 +16,7 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
         (from invoice in db.Invoices
          join condo in db.Condos on invoice.CondoId equals condo.Id
          join supplier in db.Suppliers on invoice.SupplierId equals supplier.Id
-         where (id == null || invoice.Id == id) && !db.Payments.Any(p => p.InvoiceId == invoice.Id)
+         where invoice.Document != null && invoice.Document.Status == "Valid" && (id == null || invoice.Id == id) && !db.Payments.Any(p => p.InvoiceId == invoice.Id)
          orderby invoice.DueDate, invoice.Id
          select new PendingInvoice(invoice.Id, invoice.InvoiceNumber, condo.Name, supplier.Name,
              invoice.Amount, invoice.DueDate, invoice.CreatedAt)).ToArrayAsync(cancellationToken);
@@ -25,11 +25,13 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
         db.PaymentEvents.AnyAsync(e => e.PaymentId == paymentId && e.CorrelationId == correlationId &&
             e.NewStatus == PaymentStatus.Authorized, cancellationToken);
 
-    public async Task<IReadOnlyList<Invoice>> ListInvoicesAsync(CancellationToken cancellationToken) =>
-        await db.Invoices.AsNoTracking().OrderBy(x => x.DueDate).ThenBy(x => x.Id).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<InvoiceSummary>> ListInvoicesAsync(CancellationToken cancellationToken) =>
+        await db.Invoices.AsNoTracking().OrderBy(x => x.DueDate).ThenBy(x => x.Id)
+            .Select(x => new InvoiceSummary(x, x.Document == null ? null : x.Document.Status,
+                x.Document == null ? null : x.Document.ReasonCode)).ToListAsync(cancellationToken);
 
     public Task<Invoice?> FindInvoiceAsync(Guid id, CancellationToken cancellationToken) =>
-        db.Invoices.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        db.Invoices.Include(x => x.Document).AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public Task<bool> CondoExistsAsync(Guid id, CancellationToken cancellationToken) =>
         db.Condos.AnyAsync(x => x.Id == id, cancellationToken);
@@ -40,12 +42,6 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
     public async Task<bool> TryAddInvoiceAsync(Invoice invoice, CancellationToken cancellationToken)
     {
         db.Invoices.Add(invoice);
-        var notice = new Notification
-        {
-            Id = Guid.NewGuid(), UserId = DemoUser.ApproverId, InvoiceId = invoice.Id,
-            CreatedAt = invoice.CreatedAt, Message = $"Nuova fattura da approvare: {invoice.InvoiceNumber}.",
-        };
-        db.Notifications.Add(notice);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -53,7 +49,7 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
         }
         catch (DbUpdateException error) when (IsUniqueViolation(error))
         {
-            db.Entry(notice).State = EntityState.Detached;
+            db.Entry(invoice.Document!).State = EntityState.Detached;
             db.Entry(invoice).State = EntityState.Detached;
             if (await db.Invoices.AnyAsync(x => x.CondoId == invoice.CondoId &&
                 x.SupplierId == invoice.SupplierId && x.InvoiceNumber == invoice.InvoiceNumber, cancellationToken))
@@ -63,6 +59,25 @@ public sealed class EfPaymentManagementStore(PaymentDbContext db) : IPaymentMana
 
             throw;
         }
+    }
+
+    public Task<InvoiceDocument?> DownloadAsync(Guid id, bool administrator, CancellationToken token) =>
+        db.InvoiceDocuments.AsNoTracking().SingleOrDefaultAsync(d => d.InvoiceId == id &&
+            (administrator || (d.Status == "Valid" && !db.Payments.Any(p => p.InvoiceId == id))), token);
+
+    public async Task CompleteValidationAsync(Invoice invoice, DocumentResult result, CancellationToken token)
+    {
+        // EF checks the original Pending status and digest in the UPDATE and rolls back both writes on conflict.
+        invoice.Document!.Complete(result);
+        if (result.Status == "Valid")
+        {
+            db.Notifications.Add(new Notification
+            {
+                Id = Guid.NewGuid(), UserId = DemoUser.ApproverId, InvoiceId = invoice.Id,
+                CreatedAt = DateTimeOffset.UtcNow, Message = $"Nuova fattura da approvare: {invoice.InvoiceNumber}.",
+            });
+        }
+        await db.SaveChangesAsync(token);
     }
 
     public async Task<IReadOnlyList<Payment>> ListPaymentsAsync(CancellationToken cancellationToken) =>

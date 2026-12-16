@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Security.Cryptography.X509Certificates;
 using CondoPaymentManager.Api;
 using CondoPaymentManager.Core;
 using CondoPaymentManager.Infrastructure;
@@ -41,6 +42,32 @@ builder.Services.AddDbContext<PaymentDbContext>((services, options) =>
     options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("CondoPaymentManager")));
 builder.Services.AddScoped<IPaymentManagementStore, EfPaymentManagementStore>();
 builder.Services.AddScoped<PaymentManagementService>();
+builder.Services.AddHttpClient<IDocumentValidator, DocumentValidator>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.MaxResponseContentBufferSize = 16384;
+}).ConfigurePrimaryHttpMessageHandler(services =>
+{
+    var handler = new SocketsHttpHandler { AllowAutoRedirect = false };
+    var path = services.GetRequiredService<IConfiguration>()["Documents:TlsCertificate"];
+    var policy = new X509ChainPolicy
+    {
+        TrustMode = X509ChainTrustMode.CustomRootTrust,
+        DisableCertificateDownloads = true,
+        RevocationMode = X509RevocationMode.NoCheck,
+    };
+    // Empty custom trust must fail closed instead of falling back to machine roots.
+    try
+    {
+        if (File.Exists(path)) policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificateFromFile(path));
+    }
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+    {
+        services.GetRequiredService<ILogger<DocumentValidator>>().LogWarning("Simulator TLS certificate unavailable");
+    }
+    handler.SslOptions.CertificateChainPolicy = policy;
+    return handler;
+});
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

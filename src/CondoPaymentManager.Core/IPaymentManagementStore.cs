@@ -6,8 +6,10 @@ public interface IPaymentManagementStore
     Task<IReadOnlyList<Supplier>> ListSuppliersAsync(CancellationToken cancellationToken);
     Task<PendingInvoice[]> PendingInvoicesAsync(Guid? id, CancellationToken cancellationToken);
     Task<bool> IsApprovalRequestAsync(Guid paymentId, Guid correlationId, CancellationToken cancellationToken);
-    Task<IReadOnlyList<Invoice>> ListInvoicesAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<InvoiceSummary>> ListInvoicesAsync(CancellationToken cancellationToken);
     Task<Invoice?> FindInvoiceAsync(Guid id, CancellationToken cancellationToken);
+    Task CompleteValidationAsync(Invoice invoice, DocumentResult result, CancellationToken token);
+    Task<InvoiceDocument?> DownloadAsync(Guid id, bool administrator, CancellationToken token);
     Task<bool> CondoExistsAsync(Guid id, CancellationToken cancellationToken);
     Task<bool> SupplierExistsAsync(Guid id, CancellationToken cancellationToken);
 

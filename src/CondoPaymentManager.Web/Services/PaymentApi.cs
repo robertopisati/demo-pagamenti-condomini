@@ -48,6 +48,8 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
     public Task<NoticeRead> ReadNotificationAsync(Guid id, CancellationToken cancellationToken) =>
         SendAsync<NoticeRead>(HttpMethod.Put, $"notifications/{id}/read", cancellationToken: cancellationToken);
 
+    public Task<byte[]> DocumentAsync(Guid id) => SendAsync<byte[]>(HttpMethod.Get, $"invoice-approvals/{id}/document");
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool authenticate = true,
         CancellationToken cancellationToken = default)
     {
@@ -93,6 +95,7 @@ public sealed class PaymentApi(HttpClient http, DemoSession session)
                 throw new ApiException(message, problem?.Errors);
             }
 
+            if (typeof(T) == typeof(byte[])) return (T)(object)await response.Content.ReadAsByteArrayAsync(cancellationToken);
             return await response.Content.ReadFromJsonAsync<T>(cancellationToken) ??
                 throw new ApiException("Il servizio ha restituito una risposta vuota.");
         }

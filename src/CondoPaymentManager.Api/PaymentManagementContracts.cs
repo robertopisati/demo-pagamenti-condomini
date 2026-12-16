@@ -2,7 +2,7 @@ using CondoPaymentManager.Core;
 
 namespace CondoPaymentManager.Api;
 
-public sealed record RegisterInvoiceRequest(Guid CondoId, Guid SupplierId, string? InvoiceNumber, decimal Amount, DateOnly DueDate);
+public sealed record RegisterInvoiceRequest(Guid CondoId, Guid SupplierId, string? InvoiceNumber, decimal Amount, DateOnly DueDate, string? FileName, byte[]? Pdf);
 
 public sealed record CondoResponse(Guid Id, string Name)
 {
@@ -15,10 +15,15 @@ public sealed record SupplierResponse(Guid Id, string Name, string ExternalCode)
 }
 
 public sealed record InvoiceResponse(
-    Guid Id, Guid CondoId, Guid SupplierId, string InvoiceNumber, decimal Amount, DateOnly DueDate, DateTimeOffset CreatedAt, Guid? RegisteredByUserId)
+    Guid Id, Guid CondoId, Guid SupplierId, string InvoiceNumber, decimal Amount, DateOnly DueDate, DateTimeOffset CreatedAt, Guid? RegisteredByUserId,
+    string? DocumentStatus, string? ReasonCode)
 {
+    internal static InvoiceResponse From(InvoiceSummary summary) =>
+        From(summary.Invoice) with { DocumentStatus = summary.Status, ReasonCode = summary.ReasonCode };
+
     internal static InvoiceResponse From(Invoice invoice) =>
-        new(invoice.Id, invoice.CondoId, invoice.SupplierId, invoice.InvoiceNumber, invoice.Amount, invoice.DueDate, invoice.CreatedAt, invoice.RegisteredByUserId);
+        new(invoice.Id, invoice.CondoId, invoice.SupplierId, invoice.InvoiceNumber, invoice.Amount, invoice.DueDate, invoice.CreatedAt, invoice.RegisteredByUserId,
+            invoice.Document?.Status, invoice.Document?.ReasonCode);
 }
 
 public sealed record PaymentResponse(

@@ -38,7 +38,7 @@ Il progetto nasce come *conversation starter* per discutere le scelte tecniche d
 
 M8.2 aggiunge l’**Approvatore fatture** e le [autorizzazioni per ruolo](docs/adr/0006-authorization.md). La [guida demo](notes/demo.md) descrive sia il percorso amministrativo sia quello con due utenti.
 
-M8.3 definisce la [verifica dei PDF firmati](docs/adr/0007-document-validation.md) prevista per M8.4. La versione attuale continua a registrare le fatture senza allegato. L’avvio resta invariato.
+Ogni nuova fattura richiede un PDF. Solo la [verifica PAdES positiva](docs/adr/0007-document-validation.md) consente di approvare e genera l’avviso per l’Approvatore fatture. Le fatture storiche senza documento restano consultabili dall’amministratore. Se ancora in attesa, restano bloccate.
 
 M8.1 aggiunge l’[accesso a due fattori](#prima-configurazione-di-authenticator) obbligatorio per il portale, le API e SignalR. Per aggiornare un ambiente esistente consulta [Aggiornamento e ripristino](#aggiornamento-e-ripristino).
 
@@ -48,7 +48,7 @@ La [traccia operativa](notes/demo.md) accompagna una prova da 10–15 minuti con
 
 ## Avvio dimostrativo con Docker Compose
 
-Servono Docker con Compose e un motore per container Linux x86-64, PowerShell e OpenSSL. Su Windows lo script può usare OpenSSL fornito da Git for Windows. Le immagini applicative vengono compilate dai sorgenti con l’SDK nel container di build. Il primo avvio scarica le immagini di base e i pacchetti.
+Servono l’SDK .NET 10 per generare i documenti, Docker con Compose e un motore per container Linux x86-64, PowerShell e OpenSSL. Su Windows lo script può usare OpenSSL fornito da Git for Windows. Le immagini applicative vengono compilate dai sorgenti con l’SDK nel container di build. Il primo avvio scarica le immagini di base e i pacchetti.
 
 Dalla radice del repository, dopo aver accettato i termini di SQL Server Standard Developer per sviluppo e test:
 
@@ -87,6 +87,25 @@ docker compose --env-file .demo/compose.env up -d --wait
 
 Questi comandi fermano e ricreano i container conservando il volume. Con lo stesso progetto la migrazione e il provisioning preservano dati, account e hash esistenti. Per una prova da seed pulito, usa `-p <nome-demo>` prima del sottocomando Compose e scegli una porta libera. Usa lo stesso nome di progetto per tutti i comandi della prova.
 
+### Documenti e prova con due utenti
+
+`Initialize-Demo.ps1` richiama `scripts/Initialize-Documents.ps1`. Per rigenerare solo i PDF e rinnovare la CRL, esegui dalla radice con i servizi fermi
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize-Documents.ps1
+```
+
+La directory protetta `.demo/documents/` contiene i due PDF, `root.pfx`, `signer.pfx`, il certificato TLS del simulatore e i file di configurazione locali. Il generatore riusa le chiavi valide e rinnova la CRL per 30 giorni. Cambiano l’ora dichiarata e la firma. Custodisci l’intera directory e non versionarla. Il simulatore in Compose riceve solo la CA pubblica e la CRL per la verifica, oltre alle proprie credenziali HTTPS e al token tecnico. La rete interna dedicata non pubblica porte. Dopo il rinnovo riavvia i servizi.
+
+Accedi sul desktop come amministratore e in una seconda sessione come approvatore, seguendo la procedura Authenticator. Dal desktop apri **Fatture → Registra fattura**, scegli condominio e fornitore e usa 125,00 EUR con scadenza odierna. Cambia i numeri a ogni prova.
+
+1. **A — Firma valida.** Registra `DOC-A-001` allegando `.demo/documents/invoice-signed.pdf`. Controlla **Documento validato**. Dalla notifica dell’approvatore apri la fattura, scarica il PDF e conferma l’approvazione. Dal desktop verifica la disposizione autorizzata. Esegui il Worker con `process` come sopra.
+2. **B — Firma mancante.** Registra `DOC-B-001` con `.demo/documents/invoice-unsigned.pdf`. Verifica **Firma digitale mancante**, assenza del pulsante di approvazione, dell’avviso e della fattura nella lista dell’approvatore. Nessuna disposizione viene creata.
+
+In PDFgear per Windows, facoltativo, apri il PDF firmato e seleziona il riquadro a fondo pagina. Se disponibili, apri le proprietà della firma e controlla firmatario, emittente e certificato. La CA dimostrativa può risultare sconosciuta. Il PDF senza firma non presenta il riquadro. Non occorre importare chiavi private per consultarlo.
+
+Firma e verifica crittografica sono reali su PKI dimostrativa. Il provider è simulato, senza compatibilità ufficiale con InfoCert. La firma non è qualificata. Il sistema non confronta i dati inseriti con il testo del PDF. Esito negativo, indisponibilità e verifica interrotta bloccano entrambe le approvazioni. Non è previsto un nuovo tentativo automatico.
+
 ### Accesso dalla rete locale
 
 L’ascolto predefinito è su loopback. Per la prova su telefono, usa una rete privata e configura in `.demo/compose.env`:
@@ -115,7 +134,7 @@ Puoi aggiungere i due QR alla stessa app Authenticator. Controlla l’email sull
 
 ### Aggiornamento e ripristino
 
-Per aggiornare da M8.1, salva database e `.demo`, riesegui `Initialize-Demo.ps1 -AcceptSqlServerLicense` e applica le migrazioni prima di avviare API e Worker aggiornati. Con Compose usa `docker compose --env-file .demo/compose.env up -d --build --wait` mantenendo il nome del progetto. Su una configurazione M8.1 integra lo script aggiunge soltanto la password e il codice iniziale dell’approvatore. Se la coppia è incompleta, ripristina il backup. L’amministratore conserva identità, password, TOTP e audit. Accedi di nuovo per ottenere il JWT con il ruolo. Configura solo il nuovo account.
+Per aggiornare da M8.1, salva database e `.demo`, riesegui `Initialize-Demo.ps1 -AcceptSqlServerLicense` e applica le migrazioni prima di avviare API e Worker aggiornati. Con Compose usa `docker compose --env-file .demo/compose.env up -d --build --wait` mantenendo il nome del progetto. Su una configurazione M8.1 integra lo script prepara anche i documenti e aggiunge la password e il codice iniziale dell’approvatore. Se la coppia è incompleta, ripristina il backup. L’amministratore conserva identità, password, TOTP e audit. Accedi di nuovo per ottenere il JWT con il ruolo. Configura solo il nuovo account.
 
 Per aggiornare da `v1.0.0-poc`, salva il database e la cartella privata, conserva il nome del progetto Compose, riesegui lo script e avvia `docker compose --env-file .demo/compose.env up -d --build --wait`. Il provisioning aggiunge i segreti MFA alla configurazione M7 e conserva porta, certificati e credenziali validi. L’API assegna l’email all’account precedente e sostituisce solo la vecchia password pubblica. Il primo accesso richiede l’attivazione. I JWT precedenti sono respinti.
 
@@ -161,17 +180,25 @@ La migrazione iniziale inserisce il profilo applicativo dell’amministratore, d
 
 ### API REST locale
 
+Esegui il provisioning una volta dalla radice, quindi avvia il simulatore in un terminale separato e lascialo aperto durante la prova.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Start-LocalValidation.ps1
+```
+
+Il simulatore ascolta su `https://localhost:5444`. Il client usa il certificato pubblico dedicato e controlla il nome host. Non aggiungere la CA documentale alle radici di sistema.
+
 Usa l’SDK .NET 10 aggiornato (verificato con 10.0.405). Con il database locale migrato, dalla radice del repository esegui in PowerShell:
 
 ```powershell
 dotnet dev-certs https --trust
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Start-LocalApi.ps1
 ```
 
 Con PowerShell 7 usa `pwsh` al posto di `powershell.exe`. Il launcher carica i valori MFA generati come default, senza scrivere negli User Secrets. Le credenziali e le chiavi configurate esplicitamente hanno precedenza. L’audience locale è distinta da quella Compose. I due database hanno enrollment indipendenti. Segui la [prima configurazione](#prima-configurazione-di-authenticator) per ciascuno, distinguendo gli account nell’app. Rimuovi eventuali opzioni obsolete di reset della password pubblica.
 
-Apri il portale su `https://localhost:5443/` e accedi con l’account demo. Registra una fattura con scadenza odierna. In una seconda sessione con lo stesso account apri la fattura dall’elenco e conferma l’approvazione. Apri la disposizione in entrambe le sessioni, quindi esegui `process` da un terminale configurato per lo stesso database. Stato e storico si aggiornano automaticamente. La voce **Notifiche** apre lo storico e consente di raggiungere la fattura e la disposizione.
+Apri il portale su `https://localhost:5443/` e accedi con l’account demo. Registra una fattura con scadenza odierna e allega il PDF firmato. In una seconda sessione con lo stesso account apri la fattura dall’elenco e conferma l’approvazione. Apri la disposizione in entrambe le sessioni, quindi esegui `process` da un terminale configurato per lo stesso database. Stato e storico si aggiornano automaticamente. La voce **Notifiche** apre lo storico e consente di raggiungere la fattura e la disposizione.
 
 Il JWT resta in memoria per scheda e dura 15 minuti. Logout e scadenza chiudono la connessione SignalR. Un’interruzione temporanea avvia tentativi di riconnessione con attese progressive. Dopo una riconnessione o un nuovo accesso, il portale recupera le notifiche recenti via REST. Le pagine precedenti restano consultabili dallo storico. Dopo la scadenza o un ricaricamento completo occorre accedere di nuovo.
 
@@ -202,11 +229,14 @@ $suppliers = Invoke-RestMethod "$api/api/suppliers" -Headers $authHeaders
 $request = @{
     condoId = $condos[0].id
     supplierId = $suppliers[0].id
+    fileName = 'invoice-signed.pdf'
+    pdf = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .demo/documents/invoice-signed.pdf)))
     invoiceNumber = "DEMO-$([guid]::NewGuid().ToString('N'))"
     amount = 450.25
     dueDate = (Get-Date -Format 'yyyy-MM-dd')
 } | ConvertTo-Json
 $invoice = Invoke-RestMethod -Method Post "$api/api/invoices" -ContentType 'application/json' -Body $request -Headers $authHeaders
+if ($invoice.documentStatus -ne 'Valid') { throw 'Documento non validato.' }
 $payment = Invoke-RestMethod -Method Post "$api/api/invoices/$($invoice.id)/approve" -Headers $authHeaders
 Invoke-RestMethod "$api/api/payments/$($payment.id)/events" -Headers $authHeaders
 Remove-Variable authHeaders, login
@@ -308,5 +338,7 @@ Apri <http://localhost:8000>. Per compilare la documentazione, esegui `.\.venv\S
 **Il single-tenant è una semplificazione del PoC.** Un solo cliente, lo studio, gestisce tutti i condomini. Amministratore e approvatore appartengono allo stesso studio. L’amministratore può anche approvare le proprie fatture. Il perimetro prevede dati sintetici e una disposizione integrale in euro per fattura. Sono escluse integrazioni bancarie, movimentazioni reali, pagamenti parziali e contabilità completa. Il PoC è destinato a un ambiente locale e non è idoneo all'uso in produzione.
 
 ## Licenza
+
+Licenza e avvisi delle librerie documentali sono in [src/ThirdParty](src/ThirdParty/).
 
 Il codice originale del progetto è distribuito con [licenza MIT](LICENSE). Dipendenze, runtime e asset di terze parti mantengono le rispettive licenze e attribuzioni. Il portale include [QRCoder 1.9.0 (MIT)](src/CondoPaymentManager.Web/wwwroot/QRCoder-LICENSE.txt). Docker Compose scarica l’immagine ufficiale di SQL Server. La sua edizione Standard Developer è concessa per sviluppo e test secondo le condizioni del fornitore.

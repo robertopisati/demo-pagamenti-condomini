@@ -156,6 +156,43 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CondoPaymentManager.Core.InvoiceDocument", b =>
+                {
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<byte[]>("Original")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte[]>("Sha256")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTimeOffset?>("ValidatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("InvoiceId");
+
+                    b.ToTable("InvoiceDocuments");
+                });
+
             modelBuilder.Entity("CondoPaymentManager.Core.Job", b =>
                 {
                     b.Property<Guid>("Id")
@@ -701,6 +738,15 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CondoPaymentManager.Core.InvoiceDocument", b =>
+                {
+                    b.HasOne("CondoPaymentManager.Core.Invoice", null)
+                        .WithOne("Document")
+                        .HasForeignKey("CondoPaymentManager.Core.InvoiceDocument", "InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CondoPaymentManager.Core.Job", b =>
                 {
                     b.HasOne("CondoPaymentManager.Core.Payment", null)
@@ -828,6 +874,11 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CondoPaymentManager.Core.Invoice", b =>
+                {
+                    b.Navigation("Document");
                 });
 #pragma warning restore 612, 618
         }

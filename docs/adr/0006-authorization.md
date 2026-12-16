@@ -15,10 +15,10 @@ Estendiamo [ADR-0004](0004-authentication.md) con i ruoli di ASP.NET Core Identi
 | Configurazione, accesso MFA, recupero e uscita | Sì | Sì |
 | Panoramica e anagrafiche autonome | Sì | No |
 | Registrazione ed elenco completo delle fatture | Sì | No |
-| Elenco, dettaglio e approvazione delle fatture in attesa | Sì | Sì |
+| Elenco, dettaglio e approvazione delle fatture validate in attesa | Sì | Sì |
 | Disposizioni, storico ed esiti finanziari | Sì | No |
 | Notifiche personali via REST e SignalR, lettura | Sì | Sì |
-| Avviso di nuova fattura | No | Sì |
+| Avviso di fattura validata | No | Sì |
 | Avviso di autorizzazione ed esiti del Worker | Sì | No |
 
 ## Conseguenze

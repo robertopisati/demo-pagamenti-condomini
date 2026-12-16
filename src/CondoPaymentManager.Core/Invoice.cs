@@ -2,6 +2,7 @@ namespace CondoPaymentManager.Core;
 
 public sealed class Invoice
 {
+    public InvoiceDocument? Document { get; init; }
     public const int NumberMaxLength = 64;
 
     public Guid Id { get; init; }

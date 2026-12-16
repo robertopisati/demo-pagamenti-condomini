@@ -1,12 +1,14 @@
 # Workflow del pagamento
 
-Il processo descritto nell’[analisi funzionale](business-analysis.md) comprende tre momenti logicamente distinti: la registrazione della fattura, la sua approvazione da parte dell’amministratore e l’esecuzione della disposizione di pagamento. La fattura rappresenta la spesa da sostenere; l’approvazione è la decisione di autorizzarne il pagamento; la disposizione è l’istruzione autorizzata che il sistema prenderà in carico alla data prevista.
+Il processo descritto nell’[analisi funzionale](business-analysis.md) comprende tre momenti logicamente distinti: la registrazione della fattura, la sua approvazione da parte di un utente autorizzato e l’esecuzione della disposizione di pagamento. La fattura rappresenta la spesa da sostenere; l’approvazione è la decisione di autorizzarne il pagamento; la disposizione è l’istruzione autorizzata che il sistema prenderà in carico alla data prevista.
 
 La registrazione non implica autorizzazione, così come l’approvazione non implica che il pagamento sia già stato eseguito. In questa pagina esaminiamo prima il processo di approvazione e i suoi possibili esiti, quindi il ciclo di vita della disposizione e le interazioni tra i componenti, comprese le anomalie di esecuzione.
 
 ## Payment Management — Approvazione della fattura
 
-Una volta registrata la fattura, l’amministratore può consultarla da entrambe le interfacce e verificare il condominio interessato, il fornitore, il numero della fattura, l’importo e la scadenza. L’approvazione è un’azione esplicita dell’amministratore, distinta dalla registrazione e dalla successiva esecuzione automatica.
+Una volta registrata la fattura, l’amministratore può consultarla da entrambe le interfacce e verificare il condominio interessato, il fornitore, il numero della fattura, l’importo e la scadenza. L’approvazione è un’azione esplicita di uno dei due ruoli, distinta dalla registrazione e dalla successiva esecuzione automatica.
+
+L’originale è immutabile. Solo una [verifica PAdES positiva](adr/0007-document-validation.md) abilita entrambi i ruoli e genera un avviso personale per l’approvatore. Senza firma, con verifica negativa o indisponibile, oppure durante l’attesa, il documento è accessibile solo all’amministratore.
 
 Nel PoC l’amministratore o l’Approvatore fatture autorizza l’intero importo della fattura. Il sistema verifica lato server la validità dei dati e l’eventuale esistenza di una disposizione già associata. Quando l’approvazione crea una nuova disposizione, l’API salva insieme il pagamento in stato `Authorized`, il relativo evento iniziale, il job pianificato e la notifica di autorizzazione. L’esecuzione finanziaria avviene nel passaggio successivo.
 
