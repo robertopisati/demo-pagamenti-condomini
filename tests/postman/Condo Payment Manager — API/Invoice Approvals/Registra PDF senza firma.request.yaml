@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "condoId": "{{condoId}}",
+      "supplierId": "{{supplierId}}",
+      "invoiceNumber": "UNSIGNED-{{$guid}}",
+      "amount": 125,
+      "dueDate": "2020-01-15",
+      "fileName": "invoice-unsigned.pdf",
+      "pdf": "{{unsignedPdf}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Firma mancante", () => {
+          pm.response.to.have.status(201);
+          const invoice = pm.response.json();
+          pm.expect(invoice.documentStatus).to.equal("Invalid");
+          pm.expect(invoice.reasonCode).to.equal("SignatureMissing");
+          pm.environment.set("unsignedId", invoice.id);
+      });
+    language: text/javascript
+order: 4100

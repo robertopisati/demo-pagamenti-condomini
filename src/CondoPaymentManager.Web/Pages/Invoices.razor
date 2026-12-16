@@ -23,7 +23,7 @@
     {
         <label class="check"><input type="checkbox" data-lpignore="true" @bind="PendingOnly" /> Solo fatture da approvare</label>
     }
-    var visible = invoices.Where(item => !Session.IsAdministrator || !PendingOnly || !payments.ContainsKey(item.Id)).ToArray();
+    var visible = invoices.Where(item => !Session.IsAdministrator || !PendingOnly || (item.DocumentStatus == "Valid" && !payments.ContainsKey(item.Id))).ToArray();
     if (visible.Length == 0)
     {
         <p class="panel empty">Nessuna fattura da mostrare.</p>
@@ -46,6 +46,8 @@
                             {
                                 <td data-label="Disposizione">
                                     @if (payments.TryGetValue(item.Id, out var payment)) { <StatusBadge Status="@payment.Status" /> }
+                                    else if (Session.IsAdministrator && item.DocumentStatus != "Valid")
+                                    { <span class="status">@DocumentLabel.For(item.DocumentStatus, item.ReasonCode)</span> }
                                     else { <span class="status">Da approvare</span> }
                                 </td>
                             }
@@ -82,6 +84,6 @@
         var suppliers = (await supplierTask).ToDictionary(item => item.Id, item => item.Name);
         invoices = (await invoiceTask).Select(item => new InvoiceView(item.Id, item.InvoiceNumber,
             condos.GetValueOrDefault(item.CondoId, "—"), suppliers.GetValueOrDefault(item.SupplierId, "—"),
-            item.Amount, item.DueDate, item.CreatedAt)).ToArray();
+            item.Amount, item.DueDate, item.CreatedAt, item.DocumentStatus, item.ReasonCode)).ToArray();
     });
 }

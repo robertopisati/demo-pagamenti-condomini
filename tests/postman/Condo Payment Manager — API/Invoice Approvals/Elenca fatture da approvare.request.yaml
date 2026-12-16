@@ -13,6 +13,7 @@ scripts:
       pm.test("Elenca fatture da approvare (HTTP 200)", () => {
           pm.response.to.have.status(200);
           const id = pm.environment.get("invoiceId");
+          pm.expect(pm.response.json().some(x => x.id === pm.environment.get("unsignedId"))).to.equal(false);
           pm.expect(pm.response.json().some(x => x.id === id)).to.equal(true);
       });
     language: text/javascript

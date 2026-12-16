@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CondoPaymentManager.Worker"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CondoPaymentManager.Web", "src\CondoPaymentManager.Web\CondoPaymentManager.Web.csproj", "{0A24DDA2-C10E-451B-A37C-579821579E73}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DocumentValidationSimulator", "src\DocumentValidationSimulator\DocumentValidationSimulator.csproj", "{49B76C05-1DEE-4F33-A770-2E629EF4E66D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{0A24DDA2-C10E-451B-A37C-579821579E73}.Release|x64.Build.0 = Release|Any CPU
 		{0A24DDA2-C10E-451B-A37C-579821579E73}.Release|x86.ActiveCfg = Release|Any CPU
 		{0A24DDA2-C10E-451B-A37C-579821579E73}.Release|x86.Build.0 = Release|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Debug|x64.Build.0 = Debug|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Debug|x86.Build.0 = Debug|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Release|x64.ActiveCfg = Release|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Release|x64.Build.0 = Release|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Release|x86.ActiveCfg = Release|Any CPU
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -112,5 +126,6 @@ Global
 		{341D0560-ED89-4A6D-BB61-9B5152700D1E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{8CEF3C86-22E8-4BDC-8D9F-9CA096ECB0F5} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{0A24DDA2-C10E-451B-A37C-579821579E73} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{49B76C05-1DEE-4F33-A770-2E629EF4E66D} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoice-approvals/{{invoiceId}}/document"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{approverToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Originale PDF accessibile", () => {
+          pm.response.to.have.status(200);
+          pm.expect(pm.response.headers.get("Content-Type")).to.equal("application/pdf");
+          pm.expect(pm.response.text().startsWith("%PDF-")).to.equal(true);
+      });
+    language: text/javascript
+order: 8100

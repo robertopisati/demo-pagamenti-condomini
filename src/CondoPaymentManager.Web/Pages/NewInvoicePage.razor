@@ -42,6 +42,11 @@
             <InputDate id="invoice-date" data-lpignore="true" @bind-Value="form.DueDate" required aria-describedby="date-errors" />
             <div id="date-errors"><ValidationMessage For="() => form.DueDate" /><FieldErrors Field="dueDate" Errors="Error?.Errors" /></div>
         </div>
+        <div>
+            <label for="pdf">Fattura PDF obbligatoria (massimo 5 MiB)</label>
+            <InputFile id="pdf" accept="application/pdf,.pdf" required OnChange="e => file = e.File" />
+            <FieldErrors Field="pdf" Errors="Error?.Errors" />
+        </div>
         <div class="actions"><button type="submit" class="primary" disabled="@Busy">Registra fattura</button><a href="app/fatture">Annulla</a></div>
     </EditForm>
 }
@@ -51,6 +56,7 @@ else if (!Busy && Error is null)
 }
 
 @code {
+    private IBrowserFile? file;
     private readonly InvoiceForm form = new();
     private CondoItem[]? condos;
     private SupplierItem[]? suppliers;
@@ -75,8 +81,14 @@ else if (!Busy && Error is null)
             return;
         }
 
+        const int limit = 5 * 1024 * 1024;
+        if (file is not { Size: > 0 and <= limit } selected)
+            throw new ApiException("Seleziona un PDF di massimo 5 MiB.");
+        using var buffer = new MemoryStream();
+        await using var stream = selected.OpenReadStream(limit);
+        await stream.CopyToAsync(buffer);
         var invoice = await Api.RegisterAsync(new NewInvoice(form.CondoId!.Value, form.SupplierId!.Value,
-            form.Number, amount, form.DueDate!.Value));
+            form.Number, amount, form.DueDate!.Value, selected.Name, buffer.ToArray()));
         Navigation.NavigateTo($"app/fatture/{invoice.Id}?registrata=true", replace: true);
     });
 

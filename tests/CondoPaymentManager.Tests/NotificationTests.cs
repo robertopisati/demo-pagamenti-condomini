@@ -300,7 +300,9 @@ public sealed class NotificationTests
     {
         await using var db = database.Open();
         var invoice = await db.Invoices.OrderBy(item => item.DueDate).FirstAsync(cancellationToken);
-        var service = new PaymentManagementService(new EfPaymentManagementStore(db), TimeProvider.System);
+        db.InvoiceDocuments.Add(TestDocuments.Valid(invoice.Id));
+        await db.SaveChangesAsync(cancellationToken);
+        var service = new PaymentManagementService(new EfPaymentManagementStore(db), TimeProvider.System, new TestDocuments());
         return (await service.ApproveAsync(invoice.Id, Guid.NewGuid(), DemoUser.AdministratorId, cancellationToken))!;
     }
 

@@ -21,6 +21,7 @@ scripts:
           }
           const routes = {
               "/api/invoice-approvals": ["get"],
+              "/api/invoice-approvals/{id}/document": ["get"],
               "/api/invoice-approvals/{id}": ["get"],
               "/api/invoice-approvals/{id}/approve": ["post"],
               "/api/condos": ["get"],

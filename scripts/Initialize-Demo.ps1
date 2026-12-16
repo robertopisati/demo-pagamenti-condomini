@@ -57,6 +57,7 @@ if ($existing) {
             throw 'Configurazione approvatore incompleta. Ripristina il backup di .demo.'
         }
         Write-Output 'Configurazione esistente conservata.'
+        & (Join-Path $PSScriptRoot 'Initialize-Documents.ps1')
         return
     }
 }
@@ -119,6 +120,7 @@ try {
         [IO.Directory]::Move($ring, (Join-Path $destination 'keys'))
         [IO.File]::AppendAllText($envFile, [Environment]::NewLine + ($mfa -join [Environment]::NewLine) + [Environment]::NewLine)
         Write-Output 'Materiale MFA aggiunto. Credenziali e configurazione precedenti conservate.'
+        & (Join-Path $PSScriptRoot 'Initialize-Documents.ps1')
         return
     }
 
@@ -163,4 +165,5 @@ finally {
     }
 }
 
+& (Join-Path $PSScriptRoot 'Initialize-Documents.ps1')
 Write-Output 'Configurazione creata in .demo. Il file compose.env contiene le credenziali locali.'

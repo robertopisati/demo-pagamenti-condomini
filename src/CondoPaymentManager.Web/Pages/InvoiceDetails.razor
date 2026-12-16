@@ -1,6 +1,8 @@
 @page "/app/fatture/{Id:guid}"
 @attribute [Authorize(Roles = DemoSession.Participants)]
 @inject DemoSession Session
+@inject Microsoft.JSInterop.IJSRuntime JS
+@using Microsoft.JSInterop
 @inherits LivePaymentPage
 
 <PageTitle>Dettaglio fattura · Condo Payment Manager</PageTitle>
@@ -28,13 +30,22 @@
         <div><dt>Importo</dt><dd>@Display.Money(invoice.Amount)</dd></div>
         <div><dt>Scadenza</dt><dd>@Display.Date(invoice.DueDate)</dd></div>
         <div><dt>Registrata il</dt><dd>@Display.Time(invoice.CreatedAt)</dd></div>
+        <div><dt>Documento</dt><dd>@DocumentLabel.For(invoice.DocumentStatus, invoice.ReasonCode)</dd></div>
     </dl>
+    @if (invoice.DocumentStatus is not null)
+    {
+        <button disabled="@Busy" @onclick="DownloadAsync">Scarica PDF</button>
+    }
     <section class="panel payment-section" aria-labelledby="invoice-payment">
         <h2 id="invoice-payment">@(Session.IsAdministrator ? "Disposizione di pagamento" : "Approvazione fattura")</h2>
         @if (payment is not null)
         {
             <StatusBadge Status="@payment.Status" />
             <a href="@($"app/pagamenti/{payment.Id}")">Consulta disposizione</a>
+        }
+        else if (invoice.DocumentStatus != "Valid")
+        {
+            <p>Approvazione bloccata</p>
         }
         else if (confirming)
         {
@@ -78,7 +89,7 @@
             if (approvedHere) return;
             invoice = null;
             var pending = await Api.PendingAsync(id);
-            if (id == Id) invoice = pending;
+            if (id == Id) invoice = pending with { DocumentStatus = "Valid" };
             return;
         }
 
@@ -96,7 +107,14 @@
         var condo = (await condoTask).FirstOrDefault(item => item.Id == current.CondoId)?.Name ?? "—";
         var supplier = (await supplierTask).FirstOrDefault(item => item.Id == current.SupplierId)?.Name ?? "—";
         payment = currentPayment;
-        invoice = new InvoiceView(id, current.InvoiceNumber, condo, supplier, current.Amount, current.DueDate, current.CreatedAt);
+        invoice = new InvoiceView(id, current.InvoiceNumber, condo, supplier, current.Amount, current.DueDate, current.CreatedAt, current.DocumentStatus, current.ReasonCode);
+    });
+
+    private Task DownloadAsync() => RunAsync(async () =>
+    {
+        var id = Id;
+        var bytes = await Api.DocumentAsync(id);
+        if (Id == id) await JS.InvokeVoidAsync("downloadInvoice", id, bytes);
     });
 
     private Task ApproveAsync() => RunAsync(async () =>

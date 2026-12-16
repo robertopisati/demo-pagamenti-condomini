@@ -3,6 +3,16 @@ WORKDIR /source
 COPY LICENSE .
 COPY src/ src/
 
+FROM build AS publish-validation
+RUN dotnet publish src/DocumentValidationSimulator -c Release -o /publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS validation
+WORKDIR /app
+COPY src/ThirdParty/ ThirdParty/
+COPY --from=publish-validation /publish/ ./
+USER $APP_UID
+ENTRYPOINT ["dotnet", "DocumentValidationSimulator.dll"]
+
 FROM build AS publish-web
 RUN dotnet publish src/CondoPaymentManager.Api -c Release -o /publish
 
@@ -16,6 +26,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=publish-web /publish/ ./
 COPY LICENSE .
+COPY src/ThirdParty/ ThirdParty/
 USER $APP_UID
 ENTRYPOINT ["dotnet", "CondoPaymentManager.Api.dll"]
 
@@ -23,5 +34,6 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS worker
 WORKDIR /app
 COPY --from=publish-worker /publish/ ./
 COPY LICENSE .
+COPY src/ThirdParty/ ThirdParty/
 USER $APP_UID
 ENTRYPOINT ["dotnet", "CondoPaymentManager.Worker.dll"]

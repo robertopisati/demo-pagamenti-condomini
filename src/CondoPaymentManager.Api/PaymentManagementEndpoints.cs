@@ -10,6 +10,14 @@ internal static class PaymentManagementEndpoints
     {
         var approvals = app.MapGroup("/api/invoice-approvals").RequireAuthorization(ApiAuthentication.ApprovalPolicy)
             .WithTags("Approvazione fatture").ProducesProblem(401).ProducesProblem(403);
+        approvals.MapGet("/{id:guid}/document", async (Guid id, IPaymentManagementStore store,
+            ClaimsPrincipal user, HttpResponse response, CancellationToken token) =>
+        {
+            var document = await store.DownloadAsync(id, user.IsInRole(DemoUser.Administrator), token);
+            response.Headers.CacheControl = "no-store";
+            response.Headers.XContentTypeOptions = "nosniff";
+            return document is null ? Unavailable() : Results.File(document.Original, "application/pdf", document.FileName);
+        }).Produces(200, contentType: "application/pdf").ProducesProblem(404);
         approvals.MapGet("", (IPaymentManagementStore store, CancellationToken token) =>
             store.PendingInvoicesAsync(null, token));
         approvals.MapGet("/{id:guid}", async (Guid id, IPaymentManagementStore store, CancellationToken token) =>
@@ -33,6 +41,7 @@ internal static class PaymentManagementEndpoints
         invoices.MapGet("/{id:guid}", GetInvoiceAsync).WithSummary("Consulta una fattura")
             .ProducesProblem(StatusCodes.Status404NotFound);
         invoices.MapPost("", RegisterAsync).WithSummary("Registra una fattura")
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(8 * 1024 * 1024))
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status409Conflict);
         invoices.MapPost("/{id:guid}/approve", ApproveAsync).WithSummary("Approva una fattura")
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -61,7 +70,7 @@ internal static class PaymentManagementEndpoints
     {
         var actorId = ApiAuthentication.GetSubject(user);
         var result = await service.RegisterAsync(
-            new RegisterInvoice(request.CondoId, request.SupplierId, request.InvoiceNumber, request.Amount, request.DueDate), actorId, token);
+            new RegisterInvoice(request.CondoId, request.SupplierId, request.InvoiceNumber, request.Amount, request.DueDate, request.FileName, request.Pdf), actorId, token);
 
         if (result.IsDuplicate)
         {

@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <ProjectReference Include="../../src/DocumentValidationSimulator/DocumentValidationSimulator.csproj" Aliases="simulator" />
   </ItemGroup>
 
   <ItemGroup>

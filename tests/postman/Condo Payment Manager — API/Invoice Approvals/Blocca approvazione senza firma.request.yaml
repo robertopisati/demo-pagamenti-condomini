@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoices/{{unsignedId}}/approve"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Anche l'amministratore è bloccato", () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 4200

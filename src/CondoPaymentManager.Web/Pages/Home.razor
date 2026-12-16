@@ -36,6 +36,6 @@
         await Task.WhenAll(invoicesTask, paymentsTask);
         payments = await paymentsTask;
         var approved = payments.Select(item => item.InvoiceId).ToHashSet();
-        pending = (await invoicesTask).Count(item => !approved.Contains(item.Id));
+        pending = (await invoicesTask).Count(item => item.DocumentStatus == "Valid" && !approved.Contains(item.Id));
     });
 }

@@ -8,6 +8,8 @@ body:
   type: json
   content: |-
     {
+      "fileName": "invoice-signed.pdf",
+      "pdf": "{{signedPdf}}",
       "condoId": "{{condoId}}",
       "supplierId": "{{supplierId}}",
       "invoiceNumber": "{{invoiceNumber}}",
