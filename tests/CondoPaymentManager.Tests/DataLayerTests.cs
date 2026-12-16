@@ -44,7 +44,7 @@ public sealed class DataLayerTests
 
         await context.Database.MigrateAsync();
         Assert.Equal(context.Database.GetMigrations(), await context.Database.GetAppliedMigrationsAsync());
-        Assert.Single(await context.DemoUsers.ToListAsync());
+        Assert.Equal(2, await context.DemoUsers.CountAsync());
         Assert.Equal(2, await context.Condos.CountAsync());
         Assert.Equal(2, await context.Suppliers.CountAsync());
         Assert.Equal(2, original.Length);
@@ -118,7 +118,7 @@ public sealed class DataLayerTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.Open();
         var invoice = await context.Invoices.FirstAsync();
-        var user = await context.DemoUsers.SingleAsync();
+        var user = await context.DemoUsers.SingleAsync(u => u.Id == DemoUser.AdministratorId);
         var payment = AddPayment(context, invoice.Id);
         var paymentEvent = new PaymentEvent
         {

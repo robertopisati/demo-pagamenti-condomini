@@ -32,6 +32,10 @@ function New-RandomValue {
 
 $root = Split-Path -Parent $PSScriptRoot
 $destination = Join-Path $root '.demo'
+$approver = @(
+    "DEMO_APPROVER_PASSWORD=Aa1!$(New-RandomValue)"
+    "DEMO_APPROVER_ENROLLMENT_CODE=$(New-RandomValue)"
+)
 $existing = Test-Path -LiteralPath $destination
 $envFile = Join-Path $destination 'compose.env'
 if ($existing) {
@@ -45,6 +49,12 @@ if ($existing) {
         if (!$hasCertificate -or !$hasRing -or !$values.DEMO_ENROLLMENT_CODE -or
             !$values.DEMO_REPLAY_KEY -or !$values.DEMO_PROTECTION_PASSWORD) {
             throw 'Configurazione MFA incompleta. Ripristina il backup di .demo.'
+        }
+        if (!$values.DEMO_APPROVER_PASSWORD -and !$values.DEMO_APPROVER_ENROLLMENT_CODE) {
+            [IO.File]::AppendAllText($envFile, [Environment]::NewLine + ($approver -join [Environment]::NewLine) + [Environment]::NewLine)
+        }
+        elseif (!$values.DEMO_APPROVER_PASSWORD -or !$values.DEMO_APPROVER_ENROLLMENT_CODE) {
+            throw 'Configurazione approvatore incompleta. Ripristina il backup di .demo.'
         }
         Write-Output 'Configurazione esistente conservata.'
         return
@@ -99,6 +109,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Permessi key ring non configurati.' }
     }
     $mfa = @(
+        $approver
         "DEMO_PROTECTION_PASSWORD=$protectionPassword"
         "DEMO_REPLAY_KEY=$(New-RandomValue)"
         "DEMO_ENROLLMENT_CODE=$(New-RandomValue)"

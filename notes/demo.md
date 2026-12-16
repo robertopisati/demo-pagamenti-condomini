@@ -16,6 +16,17 @@ Durata indicativa 10–15 minuti, con ambiente preparato prima della presentazio
 
 3. Apri il portale in una sessione desktop e in un secondo profilo browser con viewport mobile. Prima della presentazione configura Authenticator e custodisci i codici di recupero. Usa `admin@condopaymentmanager.test`, la password locale e un TOTP distinto per ciascuna sessione. Attendi il cambio di codice tra desktop e mobile. Non mostrare QR o segreti. Verifica che il database della demo non contenga disposizioni già dovute prima delle prove.
 
+## Scenario con due ruoli
+
+L’installazione single-tenant rappresenta un unico studio per semplicità dimostrativa. Configura entrambi gli account con la [procedura individuale](../README.md#prima-configurazione-di-authenticator). Usa due schede indipendenti o un secondo dispositivo.
+
+1. Accedi da desktop come amministratore e da mobile come Approvatore fatture, ciascuno con password e TOTP propri.
+2. Dal desktop registra una nuova fattura con scadenza odierna. Sul telefono apri l’avviso e controlla numero, condominio, fornitore, importo e scadenza.
+3. Conferma l’approvazione sul telefono. Verifica la conferma e torna all’elenco. La fattura non è più disponibile, nemmeno dal vecchio avviso.
+4. Sul desktop apri la notifica di autorizzazione. Controlla la disposizione e l’evento iniziale. Il campo `actorUserId` nell’API degli eventi identifica l’approvatore.
+5. Esegui `docker @demoCompose run --rm worker process`. Verifica sul desktop notifica, esito e storico. Sul telefono controlla che non arrivino avvisi finanziari.
+6. Nella sessione mobile verifica che il menu mostri solo fatture, notifiche e uscita. L’accesso a `/app/pagamenti` è negato. Un ricaricamento completo richiede un nuovo login perché il JWT è in memoria. Per verificare direttamente il 403 usa [Postman](../tests/postman/README.md).
+
 ## Sequenza da mostrare
 
 | Tempo | Azione | Riscontro da mostrare |

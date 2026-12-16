@@ -1,6 +1,7 @@
+@inject DemoSession Session
 @page "/app/accedi"
 <PageTitle>Accedi · Condo Payment Manager</PageTitle>
 <AuthorizeView>
-    <Authorized><a href="app">Vai alla panoramica</a></Authorized>
+    <Authorized><a href="@Session.Home">@(Session.IsAdministrator ? "Vai alla panoramica" : "Vai alle fatture")</a></Authorized>
     <NotAuthorized><SignIn OpenDashboard="true" /></NotAuthorized>
 </AuthorizeView>

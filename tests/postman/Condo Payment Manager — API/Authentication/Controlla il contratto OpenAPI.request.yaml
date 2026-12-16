@@ -20,6 +20,9 @@ scripts:
               pm.expect(spec.paths["/api/auth/enrollment/" + step].post.security || []).to.have.lengthOf(0);
           }
           const routes = {
+              "/api/invoice-approvals": ["get"],
+              "/api/invoice-approvals/{id}": ["get"],
+              "/api/invoice-approvals/{id}/approve": ["post"],
               "/api/condos": ["get"],
               "/api/suppliers": ["get"],
               "/api/invoices": ["get", "post"],

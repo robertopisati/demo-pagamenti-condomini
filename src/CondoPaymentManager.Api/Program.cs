@@ -117,7 +117,7 @@ app.MapFallbackToFile("/app/{*path:nonfile}", "index.html", new StaticFileOption
 {
     OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
 }).AllowAnonymous();
-await app.ProvisionDemoAdministratorAsync();
+await app.ProvisionDemoUsersAsync();
 app.Run();
 
 static string RequireConnectionString(IConfiguration configuration)

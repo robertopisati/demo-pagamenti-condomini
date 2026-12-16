@@ -13,7 +13,7 @@ internal static class Notifications
     internal static void MapNotifications(this WebApplication app)
     {
         app.MapHub<NotificationHub>(HubPath, options => options.CloseOnAuthenticationExpiration = true)
-            .RequireAuthorization(ApiAuthentication.AdministratorPolicy);
+            .RequireAuthorization(ApiAuthentication.ApprovalPolicy);
         app.MapGet("/api/notifications", async (int? offset, Guid? after, HttpContext context, INotificationStore store,
             CancellationToken cancellationToken) =>
         {
@@ -34,14 +34,14 @@ internal static class Notifications
             .WithTags("Notifiche")
             .Produces<NotificationPage>()
             .ProducesProblem(400)
-            .RequireAuthorization(ApiAuthentication.AdministratorPolicy);
+            .RequireAuthorization(ApiAuthentication.ApprovalPolicy);
 
         app.MapPut("/api/notifications/{id:guid}/read", MarkReadAsync)
             .WithTags("Notifiche")
             .WithSummary("Registra la lettura di una notifica del destinatario autenticato")
             .Produces<NotificationReadResponse>()
             .ProducesProblem(404)
-            .RequireAuthorization(ApiAuthentication.AdministratorPolicy);
+            .RequireAuthorization(ApiAuthentication.ApprovalPolicy);
     }
 
     private static async Task<IResult> MarkReadAsync(Guid id, HttpContext context, INotificationStore store,
@@ -82,11 +82,11 @@ internal sealed class NotificationUserIdProvider : IUserIdProvider
         : null;
 }
 
-internal sealed record NotificationResponse(Guid Id, Guid PaymentId, Guid InvoiceId, string Message,
-    string Status, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt)
+internal sealed record NotificationResponse(Guid Id, Guid? PaymentId, Guid InvoiceId, string Message,
+    string? Status, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt)
 {
     internal static NotificationResponse From(NotificationItem item) =>
-        new(item.Id, item.PaymentId, item.InvoiceId, item.Message, item.Status.ToString(), item.CreatedAt, item.ReadAt);
+        new(item.Id, item.PaymentId, item.InvoiceId, item.Message, item.Status?.ToString(), item.CreatedAt, item.ReadAt);
 }
 
 internal sealed record NotificationPage(NotificationResponse[] Items, int? NextOffset, int UnreadCount, Guid? NextCursor);

@@ -79,6 +79,11 @@ public sealed class RestApiTests
         Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
         using var duplicate = await client.PostAsJsonAsync("/api/invoices", request with { InvoiceNumber = "API-001" });
         await AssertProblemAsync(duplicate, HttpStatusCode.Conflict);
+        await using var db = database.Open();
+        var notice = await db.Notifications.SingleAsync();
+        Assert.Equal(DemoUser.ApproverId, notice.UserId);
+        Assert.NotNull(notice.InvoiceId);
+        Assert.Null(notice.PaymentEventId);
 
         using var missing = await client.PostAsync($"/api/invoices/{Guid.NewGuid()}/approve", null);
         await AssertProblemAsync(missing, HttpStatusCode.NotFound);
@@ -131,7 +136,7 @@ public sealed class RestApiTests
         var job = Assert.Single(await context.Jobs.ToListAsync());
         Assert.Equal((payment.Id, JobKind.Execute, JobStatus.Pending, payment.ScheduledAt),
             (job.PaymentId, job.Kind, job.Status, job.AvailableAt));
-        var notice = Assert.Single(await context.Notifications.ToListAsync());
+        var notice = Assert.Single(await context.Notifications.Where(n => n.PaymentEventId != null).ToListAsync());
         Assert.Equal((DemoUser.AdministratorId, approvalEvent.Id), (notice.UserId, notice.PaymentEventId));
 
         async Task<PaymentResponse> ApproveAsync(HttpClient client)
@@ -140,6 +145,28 @@ public sealed class RestApiTests
             Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
             return (await approval.Content.ReadFromJsonAsync<PaymentResponse>(JsonOptions))!;
         }
+    }
+
+    [SqlServerFact]
+    public async Task FailedInvoiceNotificationRollsBackRegistration()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.Open();
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TRIGGER fail_notice_insert ON dbo.notifications AFTER INSERT AS
+            BEGIN
+                THROW 51000, 'Integration test notice failure', 1;
+            END
+            """);
+
+        await using var app = OpenApi(database);
+        using var client = await SignInAsync(app);
+        var request = await ReadSeedRequestAsync(client);
+        using var response = await client.PostAsJsonAsync("/api/invoices", request);
+        await AssertProblemAsync(response, HttpStatusCode.InternalServerError);
+        Assert.False(await context.Invoices.AnyAsync(i => i.InvoiceNumber == request.InvoiceNumber!.Trim()));
+        Assert.Empty(await context.Notifications.ToListAsync());
     }
 
     [SqlServerFact]
@@ -204,6 +231,9 @@ public sealed class RestApiTests
 
     internal const string Email = "admin@condopaymentmanager.test";
     internal static readonly string EnrollmentCode = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    internal const string ApproverEmail = "approver@condopaymentmanager.test";
+    internal static readonly string ApproverPassword = $"Aa1!{Convert.ToHexString(RandomNumberGenerator.GetBytes(24))}";
+    internal static readonly string ApproverCode = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private static readonly string ReplayKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     private static readonly string Ring = CreateRing();
 
@@ -231,7 +261,7 @@ public sealed class RestApiTests
     }
 
     internal static WebApplicationFactory<Program> OpenApi(string connectionString, IInterceptor? interceptor = null,
-        bool provision = false) =>
+        bool provision = false, bool withApprover = false) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
@@ -243,6 +273,8 @@ public sealed class RestApiTests
                     ["Authentication:SigningKey"] = Convert.ToBase64String(TestSigningKey),
                     ["Authentication:DemoPassword"] = provision ? TestPassword : null,
                     [$"Authentication:EnrollmentCodes:{DemoUser.AdministratorId:D}"] = EnrollmentCode,
+                    ["Authentication:ApproverPassword"] = withApprover ? ApproverPassword : null,
+                    [$"Authentication:EnrollmentCodes:{DemoUser.ApproverId:D}"] = ApproverCode,
                     ["Authentication:ReplayKey"] = ReplayKey,
                     ["Authentication:KeyRing"] = Ring,
                     ["Authentication:ProtectionCertificate"] = Path.Combine(Ring, "test.pfx"),
@@ -259,7 +291,7 @@ public sealed class RestApiTests
             }
         });
 
-    private sealed class ConcurrentApprovalGate : SaveChangesInterceptor
+    internal sealed class ConcurrentApprovalGate : SaveChangesInterceptor
     {
         private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int pendingApprovals;
@@ -282,7 +314,7 @@ public sealed class RestApiTests
         }
     }
 
-    private static async Task<RegisterInvoiceRequest> ReadSeedRequestAsync(HttpClient client)
+    internal static async Task<RegisterInvoiceRequest> ReadSeedRequestAsync(HttpClient client)
     {
         var condos = await client.GetFromJsonAsync<CondoResponse[]>("/api/condos");
         var suppliers = await client.GetFromJsonAsync<SupplierResponse[]>("/api/suppliers");

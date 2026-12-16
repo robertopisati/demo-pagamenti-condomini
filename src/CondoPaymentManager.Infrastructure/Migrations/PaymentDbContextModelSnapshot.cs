@@ -75,6 +75,11 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                     b.HasData(
                         new
                         {
+                            Id = new Guid("10000000-0000-0000-0000-000000000002"),
+                            DisplayName = "Approvatore fatture"
+                        },
+                        new
+                        {
                             Id = new Guid("10000000-0000-0000-0000-000000000001"),
                             DisplayName = "Amministratore demo"
                         });
@@ -261,12 +266,15 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("DispatchedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<Guid>("PaymentEventId")
+                    b.Property<Guid?>("PaymentEventId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset?>("ReadAt")
@@ -277,10 +285,17 @@ namespace CondoPaymentManager.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("InvoiceId");
+
                     b.HasIndex("PaymentEventId");
 
+                    b.HasIndex("UserId", "InvoiceId")
+                        .IsUnique()
+                        .HasFilter("[InvoiceId] IS NOT NULL");
+
                     b.HasIndex("UserId", "PaymentEventId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[PaymentEventId] IS NOT NULL");
 
                     b.HasIndex("UserId", "ReadAt")
                         .HasFilter("[ReadAt] IS NULL");
@@ -293,6 +308,8 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_notifications_CreatedAt", "DATEPART(TZOFFSET, [CreatedAt]) = 0");
 
                             t.HasCheckConstraint("CK_notifications_ReadAt", "DATEPART(TZOFFSET, [ReadAt]) = 0");
+
+                            t.HasCheckConstraint("CK_notifications_Source", "([InvoiceId] IS NULL AND [PaymentEventId] IS NOT NULL) OR ([InvoiceId] IS NOT NULL AND [PaymentEventId] IS NULL)");
                         });
                 });
 
@@ -524,6 +541,58 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                     b.ToTable("UsedAuthenticatorCodes", (string)null);
                 });
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("RoleNameIndex")
+                        .HasFilter("[NormalizedName] IS NOT NULL");
+
+                    b.ToTable("AspNetRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaimType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClaimValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetRoleClaims", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -567,6 +636,21 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("AspNetUserLogins", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AspNetUserRoles", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
@@ -637,11 +721,15 @@ namespace CondoPaymentManager.Infrastructure.Migrations
 
             modelBuilder.Entity("CondoPaymentManager.Core.Notification", b =>
                 {
+                    b.HasOne("CondoPaymentManager.Core.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("CondoPaymentManager.Core.PaymentEvent", null)
                         .WithMany()
                         .HasForeignKey("PaymentEventId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("CondoPaymentManager.Core.DemoUser", null)
                         .WithMany()
@@ -691,6 +779,15 @@ namespace CondoPaymentManager.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.HasOne("CondoPaymentManager.Infrastructure.ApplicationUser", null)
@@ -702,6 +799,21 @@ namespace CondoPaymentManager.Infrastructure.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
+                    b.HasOne("CondoPaymentManager.Infrastructure.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("CondoPaymentManager.Infrastructure.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

@@ -8,6 +8,15 @@ internal static class PaymentManagementEndpoints
 {
     internal static void MapPaymentManagement(this WebApplication app)
     {
+        var approvals = app.MapGroup("/api/invoice-approvals").RequireAuthorization(ApiAuthentication.ApprovalPolicy)
+            .WithTags("Approvazione fatture").ProducesProblem(401).ProducesProblem(403);
+        approvals.MapGet("", (IPaymentManagementStore store, CancellationToken token) =>
+            store.PendingInvoicesAsync(null, token));
+        approvals.MapGet("/{id:guid}", async (Guid id, IPaymentManagementStore store, CancellationToken token) =>
+            (await store.PendingInvoicesAsync(id, token)).SingleOrDefault() is { } invoice
+                ? Results.Ok(invoice) : Unavailable()).Produces<PendingInvoice>().ProducesProblem(404);
+        approvals.MapPost("/{id:guid}/approve", ApprovePendingAsync).Produces<ApprovalReceipt>().ProducesProblem(404);
+
         var api = app.MapGroup("/api").RequireAuthorization(ApiAuthentication.AdministratorPolicy)
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
         api.MapGet("/condos", async (IPaymentManagementStore store, CancellationToken token) =>
@@ -66,6 +75,21 @@ internal static class PaymentManagementEndpoints
 
         logger.LogInformation("Invoice {InvoiceId} registered by {ActorId}", invoice.Id, actorId);
         return TypedResults.Created($"/api/invoices/{invoice.Id}", InvoiceResponse.From(invoice));
+    }
+
+    private sealed record ApprovalReceipt(Guid InvoiceId);
+
+    private static IResult Unavailable() =>
+        Results.Problem(statusCode: 404, title: "Fattura non disponibile o non più in attesa di approvazione.");
+
+    private static async Task<IResult> ApprovePendingAsync(Guid id, PaymentManagementService service,
+        IPaymentManagementStore store, ClaimsPrincipal user, CancellationToken token)
+    {
+        var correlationId = Guid.NewGuid();
+        var payment = await service.ApproveAsync(id, correlationId, ApiAuthentication.GetSubject(user), token);
+        // A concurrent winner or a replay returns the existing payment. Only acknowledge our own commit.
+        return payment is not null && await store.IsApprovalRequestAsync(payment.Id, correlationId, token)
+            ? Results.Ok(new ApprovalReceipt(id)) : Unavailable();
     }
 
     private static async Task<Results<Ok<PaymentResponse>, ProblemHttpResult>> ApproveAsync(

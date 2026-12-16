@@ -1,28 +1,36 @@
 @page "/app/fatture/{Id:guid}"
-@attribute [Authorize]
+@attribute [Authorize(Roles = DemoSession.Participants)]
+@inject DemoSession Session
 @inherits LivePaymentPage
 
 <PageTitle>Dettaglio fattura · Condo Payment Manager</PageTitle>
 <a class="back" href="app/fatture">← Fatture</a>
 <header class="page-header"><div><h1>@(invoice is null ? "Dettaglio fattura" : $"Fattura {invoice.InvoiceNumber}")</h1></div>
-    <button disabled="@Busy" @onclick="RefreshAsync">Aggiorna</button>
+    @if (!approvedHere)
+    {
+        <button disabled="@Busy" @onclick="RefreshAsync">Aggiorna</button>
+    }
 </header>
 <LoadState Busy="Busy" Error="@Error?.Message" />
-@if (Registered && invoice is not null)
+@if (approvedHere)
+{
+    <p role="status" class="notice">Fattura approvata.</p>
+}
+@if (Session.IsAdministrator && Registered && invoice is not null)
 {
     <p role="status" class="notice">Fattura registrata.</p>
 }
 @if (invoice is not null)
 {
     <dl class="panel details">
-        <div><dt>Condominio</dt><dd>@condo</dd></div>
-        <div><dt>Fornitore</dt><dd>@supplier</dd></div>
+        <div><dt>Condominio</dt><dd>@invoice.Condo</dd></div>
+        <div><dt>Fornitore</dt><dd>@invoice.Supplier</dd></div>
         <div><dt>Importo</dt><dd>@Display.Money(invoice.Amount)</dd></div>
         <div><dt>Scadenza</dt><dd>@Display.Date(invoice.DueDate)</dd></div>
         <div><dt>Registrata il</dt><dd>@Display.Time(invoice.CreatedAt)</dd></div>
     </dl>
     <section class="panel payment-section" aria-labelledby="invoice-payment">
-        <h2 id="invoice-payment">Disposizione di pagamento</h2>
+        <h2 id="invoice-payment">@(Session.IsAdministrator ? "Disposizione di pagamento" : "Approvazione fattura")</h2>
         @if (payment is not null)
         {
             <StatusBadge Status="@payment.Status" />
@@ -30,7 +38,7 @@
         }
         else if (confirming)
         {
-            <p>Confermi l’approvazione di @Display.Money(invoice.Amount) per @supplier? L’approvazione autorizza la disposizione.</p>
+            <p>Confermi l’approvazione di @Display.Money(invoice.Amount) per @invoice.Supplier? L’approvazione autorizza la disposizione.</p>
             <div class="actions">
                 <button class="primary" disabled="@Busy" @onclick="ApproveAsync">Conferma approvazione</button>
                 <button disabled="@Busy" @onclick="() => confirming = false">Annulla</button>
@@ -48,15 +56,15 @@
     [Parameter] public Guid Id { get; set; }
     protected override bool IsAffected(Notice notice) => notice.InvoiceId == Id;
     [SupplyParameterFromQuery(Name = "registrata")] public bool Registered { get; set; }
-    private InvoiceItem? invoice;
+    private InvoiceView? invoice;
     private PaymentItem? payment;
-    private string condo = "";
-    private string supplier = "";
+    private bool approvedHere;
     private bool confirming;
 
     protected override Task OnParametersSetAsync()
     {
         invoice = null;
+        approvedHere = false;
         payment = null;
         confirming = false;
         return RefreshForParametersAsync();
@@ -65,6 +73,15 @@
     protected override Task RefreshAsync() => RunAsync(async () =>
     {
         var id = Id;
+        if (!Session.IsAdministrator)
+        {
+            if (approvedHere) return;
+            invoice = null;
+            var pending = await Api.PendingAsync(id);
+            if (id == Id) invoice = pending;
+            return;
+        }
+
         var invoiceTask = Api.InvoiceAsync(id);
         var condoTask = Api.CondosAsync();
         var supplierTask = Api.SuppliersAsync();
@@ -76,15 +93,24 @@
             return;
         }
 
-        condo = (await condoTask).FirstOrDefault(item => item.Id == current.CondoId)?.Name ?? "—";
-        supplier = (await supplierTask).FirstOrDefault(item => item.Id == current.SupplierId)?.Name ?? "—";
+        var condo = (await condoTask).FirstOrDefault(item => item.Id == current.CondoId)?.Name ?? "—";
+        var supplier = (await supplierTask).FirstOrDefault(item => item.Id == current.SupplierId)?.Name ?? "—";
         payment = currentPayment;
-        invoice = current;
+        invoice = new InvoiceView(id, current.InvoiceNumber, condo, supplier, current.Amount, current.DueDate, current.CreatedAt);
     });
 
     private Task ApproveAsync() => RunAsync(async () =>
     {
         var id = Id;
+        if (!Session.IsAdministrator)
+        {
+            invoice = null;
+            confirming = false;
+            var receipt = await Api.ApprovePendingAsync(id);
+            approvedHere = receipt.InvoiceId == Id;
+            return;
+        }
+
         var approved = await Api.ApproveAsync(id);
         if (id == Id)
         {

@@ -42,3 +42,13 @@ values:
     value: ''
   - key: m4ProviderReference
     value: ''
+  - key: approverEmail
+    value: approver@condopaymentmanager.test
+  - key: approverPassword
+    value: ''
+  - key: approverTotp
+    value: ''
+  - key: approverRecoveryCode
+    value: ''
+  - key: approverToken
+    value: ''

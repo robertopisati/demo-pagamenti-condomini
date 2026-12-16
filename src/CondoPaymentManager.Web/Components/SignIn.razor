@@ -119,7 +119,7 @@
             else
             {
                 await Api.LoginAsync(email, password, mode == Mode.Login ? code : null, mode == Mode.Recovery ? code : null);
-                if (OpenDashboard) Navigation.NavigateTo("app", replace: true);
+                if (OpenDashboard || !Session.IsAdministrator) Navigation.NavigateTo(Session.Home, replace: true);
             }
         }
         catch (ApiException exception)

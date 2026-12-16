@@ -49,8 +49,11 @@ public sealed class EfNotificationStore(PaymentDbContext db) : INotificationStor
 
     private IQueryable<NotificationItem> Project(IQueryable<Notification> notifications) =>
         from notification in notifications
-        join paymentEvent in db.PaymentEvents on notification.PaymentEventId equals paymentEvent.Id
-        join payment in db.Payments on paymentEvent.PaymentId equals payment.Id
-        select new NotificationItem(notification.Id, notification.UserId, paymentEvent.Id, paymentEvent.CorrelationId,
-            payment.Id, payment.InvoiceId, notification.Message, paymentEvent.NewStatus, notification.CreatedAt, notification.ReadAt);
+        join paymentEvent in db.PaymentEvents on notification.PaymentEventId equals paymentEvent.Id into events
+        from paymentEvent in events.DefaultIfEmpty()
+        join payment in db.Payments on paymentEvent.PaymentId equals payment.Id into payments
+        from payment in payments.DefaultIfEmpty()
+        select new NotificationItem(notification.Id, notification.UserId, notification.PaymentEventId,
+            paymentEvent == null ? null : paymentEvent.CorrelationId, payment == null ? null : payment.Id,
+            notification.InvoiceId ?? payment.InvoiceId, notification.Message, paymentEvent == null ? null : paymentEvent.NewStatus, notification.CreatedAt, notification.ReadAt);
 }

@@ -7,6 +7,7 @@ internal static class DemoData
 {
     internal static void Configure(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<DemoUser>().HasData(new DemoUser { Id = DemoUser.ApproverId, DisplayName = "Approvatore fatture" });
         var userId = DemoUser.AdministratorId;
         var verdi = Guid.Parse("20000000-0000-0000-0000-000000000001");
         var manzoni = Guid.Parse("20000000-0000-0000-0000-000000000002");

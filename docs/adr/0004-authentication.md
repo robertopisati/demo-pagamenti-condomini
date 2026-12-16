@@ -1,5 +1,7 @@
 # ADR-0004 — Autenticazione e autorizzazione del PoC
 
+> L’[ADR-0006](0006-authorization.md) aggiorna le regole sul singolo account, le policy e l’accesso all’hub descritte qui.
+
 ## Contesto
 
 Desktop e mobile condividono un account amministratore dimostrativo con accessi indipendenti. L’API e l’hub verificano l’identità prima di esporre i dati. Le scritture sulle fatture conservano il soggetto autenticato.

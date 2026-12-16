@@ -4,6 +4,8 @@ public interface IPaymentManagementStore
 {
     Task<IReadOnlyList<Condo>> ListCondosAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<Supplier>> ListSuppliersAsync(CancellationToken cancellationToken);
+    Task<PendingInvoice[]> PendingInvoicesAsync(Guid? id, CancellationToken cancellationToken);
+    Task<bool> IsApprovalRequestAsync(Guid paymentId, Guid correlationId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Invoice>> ListInvoicesAsync(CancellationToken cancellationToken);
     Task<Invoice?> FindInvoiceAsync(Guid id, CancellationToken cancellationToken);
     Task<bool> CondoExistsAsync(Guid id, CancellationToken cancellationToken);
@@ -20,3 +22,6 @@ public interface IPaymentManagementStore
     /// <summary>Saves the approval atomically, or returns the existing payment if a concurrent approval won.</summary>
     Task<Payment> SaveApprovalAsync(Payment payment, PaymentEvent paymentEvent, Job job, CancellationToken cancellationToken);
 }
+
+public sealed record PendingInvoice(Guid Id, string InvoiceNumber, string Condo, string Supplier,
+    decimal Amount, DateOnly DueDate, DateTimeOffset CreatedAt);

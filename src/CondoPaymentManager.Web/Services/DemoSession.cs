@@ -11,6 +11,11 @@ public sealed class DemoSession : AuthenticationStateProvider, IDisposable
     private string? token;
     private DateTimeOffset expiresAt;
 
+    public const string Administrator = "Administrator";
+    public const string Participants = Administrator + ",InvoiceApprover";
+    public bool IsAdministrator => state.User.IsInRole(Administrator);
+    public string Home => IsAdministrator ? "app" : "app/fatture";
+
     public bool Expired { get; private set; }
 
     public override Task<AuthenticationState> GetAuthenticationStateAsync()
@@ -36,7 +41,7 @@ public sealed class DemoSession : AuthenticationStateProvider, IDisposable
         expiresAt = DateTimeOffset.UtcNow.AddSeconds(response.ExpiresIn);
         Expired = false;
         state = new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.Name, userName)], "Bearer")));
+            [new Claim(ClaimTypes.Name, userName), new Claim(ClaimTypes.Role, response.Role)], "Bearer")));
         expiryTimer = new Timer(_ => Reject(response.AccessToken), null,
             TimeSpan.FromSeconds(response.ExpiresIn), Timeout.InfiniteTimeSpan);
         NotifyAuthenticationStateChanged(Task.FromResult(state));

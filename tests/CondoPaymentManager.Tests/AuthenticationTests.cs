@@ -23,7 +23,7 @@ public sealed class AuthenticationTests
     {
         var clock = TimeProvider.System;
         var issuer = new JwtIssuer(Issuer, Audience, new SymmetricSecurityKey(RestApiTests.TestSigningKey), clock);
-        var response = issuer.Issue(DemoUser.AdministratorId);
+        var response = issuer.Issue(DemoUser.AdministratorId, DemoUser.Administrator);
         var token = new JwtSecurityTokenHandler().ReadJwtToken(response.AccessToken);
         Assert.Equal("Bearer", response.TokenType);
         Assert.Equal(900, response.ExpiresIn);
@@ -211,6 +211,7 @@ public sealed class AuthenticationTests
             : RestApiTests.TestSigningKey;
         var handler = new JwtSecurityTokenHandler();
         var identity = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, subject)]);
+        if (scenario != "non-administrator") identity.AddClaim(new Claim("role", DemoUser.Administrator));
         if (scenario != "legacy") identity.AddClaim(new Claim("amr", "mfa"));
         var token = handler.CreateEncodedJwt(new SecurityTokenDescriptor
         {

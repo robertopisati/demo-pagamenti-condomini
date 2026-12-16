@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/invoice-approvals"
+method: GET
+headers:
+  Accept: application/json, application/problem+json
+auth:
+  type: bearer
+  credentials:
+    token: "{{approverToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Elenca fatture da approvare (HTTP 200)", () => {
+          pm.response.to.have.status(200);
+          const id = pm.environment.get("invoiceId");
+          pm.expect(pm.response.json().some(x => x.id === id)).to.equal(true);
+      });
+    language: text/javascript
+order: 7000

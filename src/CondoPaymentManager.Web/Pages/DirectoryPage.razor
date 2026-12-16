@@ -1,6 +1,6 @@
 @page "/app/condomini"
 @page "/app/fornitori"
-@attribute [Authorize]
+@attribute [Authorize(Roles = DemoSession.Administrator)]
 @inherits ApiPage
 @inject NavigationManager Navigation
 
