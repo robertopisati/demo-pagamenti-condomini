@@ -13,13 +13,14 @@ Il mio obiettivo è dimostrare interesse per il dominio applicativo, voglia di f
 ## Risultati e qualità ingegneristica
 
 - **Flusso dimostrabile.** Il portale responsive e l’API REST consentono di registrare e approvare fatture e consultare le disposizioni. Il Worker CLI esegue i pagamenti simulati. Il portale mostra gli aggiornamenti in tempo reale e consente di consultare lo storico delle notifiche.
+- **Documenti e approvazione.** La [verifica PAdES](adr/0007-document-validation.md) usa una PKI dimostrativa. Solo un esito positivo rende la fattura approvabile e genera l’avviso personale per l’approvatore.
 - **Accesso a due fattori.** Ogni sessione richiede password e codice Authenticator o un codice di recupero monouso. Le API e SignalR verificano che il JWT attesti entrambi i fattori. [Configurazione e protezione dal replay](adr/0005-totp.md).
 - **Controlli sui pagamenti.** L’idempotenza e i controlli di concorrenza prevengono disposizioni e movimenti simulati duplicati. In caso di esito incerto, la riconciliazione verifica lo stato presso il provider simulato prima di un eventuale reinvio. Lo storico persistente consente di ricostruire le transizioni.
-- **Verifiche e riproducibilità.** La suite xUnit comprende 62 test. La prova locale con Postman ha riportato 53 richieste e 89 asserzioni senza errori. GitHub Actions esegue build, test d’integrazione su SQL Server e un collaudo di avvio dello stack dimostrativo. Compose ricrea l’ambiente a partire da sorgenti, migrazioni e dati sintetici.
+- **Verifiche e riproducibilità.** La suite xUnit comprende 78 test. La prova locale con Postman ha riportato 70 richieste e 109 asserzioni senza errori. GitHub Actions esegue build, test d’integrazione su SQL Server e un collaudo di avvio dello stack dimostrativo. Compose ricrea l’ambiente a partire da sorgenti, migrazioni e dati sintetici.
 
 ## Perimetro e approfondimenti
 
-Il PoC usa un account dimostrativo e un provider simulato in-process. Il perimetro si ferma al pagamento integrale in euro di una fattura. Contabilità completa, pagamenti parziali, credito, carte, F24 e fatturazione elettronica restano fuori dall’esercizio.
+Il PoC usa due account con [ruoli distinti](adr/0006-authorization.md), un simulatore documentale HTTPS e un provider bancario simulato in-process. Il perimetro si ferma al pagamento integrale in euro di una fattura. Contabilità completa, pagamenti parziali, credito, carte, F24 e fatturazione elettronica restano fuori dall’esercizio.
 
 - [Analisi funzionale ed esempio end-to-end](business-analysis.md#esempio-end-to-end) · [Workflow del pagamento](payment-workflow.md) · [Requisiti](requirements.md)
 - [Architettura e compromessi](architecture.md) · [Sicurezza e affidabilità](security-and-reliability.md) · [Modello dati](data-model.md)

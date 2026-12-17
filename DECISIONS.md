@@ -1,6 +1,6 @@
 # Decisioni tecniche
 
-Baseline del PoC approvata con la chiusura di M1. I dettagli implementativi saranno confermati nelle milestone successive.
+Decisioni approvate e riferimenti agli ADR del PoC.
 
 | ID | Decisione | Motivazione |
 |---|---|---|
@@ -19,4 +19,4 @@ Baseline del PoC approvata con la chiusura di M1. I dettagli implementativi sara
 | D13 | RBAC Identity con due ruoli, MFA e notifiche personali | Il single-tenant semplifica il PoC. Uno studio gestisce tutti i condomini. Nessuna segregazione obbligatoria dei compiti. [ADR-0006](docs/adr/0006-authorization.md). |
 | D14 | PDF immutabile e verifica PAdES tramite simulatore HTTPS con PKI demo e CRL locale | Una verifica positiva abilita l’approvazione e genera la notifica personale già prevista da M8.2. Nessuna modifica al processo di pagamento. [ADR-0007](docs/adr/0007-document-validation.md). |
 
-SQL Server 2025 Standard Developer è approvato per sviluppo e test; verificare immagine/versione e claim atomico dei job prima dell’implementazione. Vedere ADR-0003. Prima di M2: schema definitivo e locking dei job. Prima di M5: validare modello hosting Blazor. Prima di M7: licenza, visibilità repository e pubblicazione del PoC. Non implementare F24, carte, lending o contabilità completa.
+Il perimetro dimostrativo esclude F24, carte, lending e contabilità completa.

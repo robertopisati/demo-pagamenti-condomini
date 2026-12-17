@@ -75,7 +75,22 @@ Le dipendenze native `Microsoft.Data.SqlClient.SNI.runtime` e `Microsoft.Identit
 
 La build pubblica Zensical include `assets/javascripts/LICENSE` con le attribuzioni del bundle, comprese le licenze MIT, Apache-2.0 e W3C. Conservare il file nell’artefatto Pages. Le dipendenze Python sono strumenti di build. `pathspec` usa MPL-2.0 e resta nell’ambiente del generatore.
 
-## Note di release
+QRCoder 1.9.0, Microsoft.Bcl.Cryptography 10.0.16 e System.Security.Cryptography.Pkcs 10.0.16 usano MIT. Per miPDFlib 1.9.2 (Apache-2.0) conservare anche le attribuzioni di terzi in [src/ThirdParty](../src/ThirdParty/).
+
+## Note di release proposte
+
+### Condo Payment Manager — v1.1.0-poc
+
+**Pre-release dimostrativa, non destinata alla produzione.** Rispetto a `v1.0.0-poc`, l’autorizzazione di una fattura richiede un PDF validato e un utente autenticato con due fattori.
+
+- **Accesso individuale.** Administrator e InvoiceApprover configurano Authenticator separatamente. La password richiede un TOTP protetto dal riuso oppure un codice di recupero monouso. Le API applicano i permessi dei ruoli e il portale mostra le azioni consentite.
+- **Documenti.** Il sistema conserva l’originale PDF e la sua impronta SHA-256. Un simulatore HTTP autenticato su TLS verifica realmente la firma PAdES con una PKI dimostrativa. I documenti senza firma e gli esiti incerti bloccano l’approvazione. Le fatture storiche in attesa senza PDF restano bloccate.
+- **Approvazione e notifiche.** Solo la validazione positiva genera nella stessa transazione l’avviso persistente per InvoiceApprover, recapitato via SignalR. L’amministratore può anche approvare e consulta disposizione, esito e storico. Il Worker mantiene esecuzione idempotente e riconciliazione.
+- **Qualità.** 78 test xUnit con SQL Server, audit NuGet, collaudo Docker Compose, suite Postman YAML v3 e [documentazione aggiornata](https://robertopisati.github.io/demo-pagamenti-condomini/). Consultare le [istruzioni di aggiornamento](https://github.com/robertopisati/demo-pagamenti-condomini#aggiornamento-e-ripristino) prima della migrazione.
+
+Dati sintetici, un solo studio, firma non qualificata e provider documentale e bancario simulati. Nessun movimento reale o attestazione di conformità normativa o bancaria. La verifica della firma non garantisce correttezza economica, legittimità del credito o corrispondenza tra dati e PDF. Codice originale con licenza MIT. Distribuzione dai sorgenti.
+
+## Note storiche
 
 ### Condo Payment Manager — v1.0.0-poc
 
@@ -92,6 +107,6 @@ La build pubblica Zensical include `assets/javascripts/LICENSE` con le attribuzi
 
 ## Pubblicazione della pre-release
 
-1. Dopo il merge della chiusura M7, verificare sul commit definitivo di `main` i controlli obbligatori, il collaudo Compose da volume nuovo in CI e il sito GitHub Pages.
-2. Ottenere l’autorizzazione esplicita per creare e pubblicare il tag annotato `v1.0.0-poc` sul commit verificato e per pubblicare la GitHub Release come pre-release.
+1. Dopo il merge della chiusura M8, verificare sul commit definitivo di `main` i controlli obbligatori, il collaudo Compose da volume nuovo in CI e il sito GitHub Pages.
+2. Ottenere l’autorizzazione esplicita per creare e pubblicare il tag annotato `v1.1.0-poc` sul commit verificato e per pubblicare la GitHub Release come pre-release.
 3. Dopo la pubblicazione, verificare tag, commit, titolo, stato di pre-release, collegamenti alla documentazione e distribuzione dei soli sorgenti.

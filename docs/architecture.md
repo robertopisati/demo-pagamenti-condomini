@@ -50,9 +50,10 @@ flowchart TD
 | Blazor WebAssembly | Interfacce responsive desktop e mobile; accesso mediante REST, ricezione delle notifiche SignalR. |
 | ASP.NET Core Web API | Punto di ingresso HTTP, validazione dei contratti, composizione delle dipendenze, hosting UI e dispatcher degli aggiornamenti. |
 | Core | Entità, servizi applicativi, regole e transizioni di stato di Payment Management e Payment Processing, contratti verso la persistenza e il provider. |
-| Infrastructure | EF Core, accesso SQL, claim delle attività, implementazione del provider simulato. |
+| Infrastructure | EF Core, accesso SQL, claim delle attività, provider bancario simulato e client HTTPS per la verifica del PDF. |
+| DocumentValidationSimulator | Verifica PAdES e catena demo con CRL locale. Nessun accesso al database. |
 | Worker CLI | Punto di ingresso da terminale, composizione delle dipendenze e invocazione dei comandi di elaborazione e riconciliazione del Core. |
-| SQL Server | Anagrafiche, fatture, pagamenti, eventi, notifiche, job e registro del provider simulato. |
+| SQL Server | Anagrafiche, fatture, PDF, pagamenti, eventi, notifiche, job e registro del provider simulato. |
 
 Nel PoC le anagrafiche sono in sola lettura. Il Payment Management comprende la registrazione e l'approvazione delle fatture. Il Payment Processing comprende la presa in carico delle disposizioni, l'esecuzione simulata e la riconciliazione. Una transazione locale unisce pagamento, evento, job e notifica all'approvazione. Le transazioni del Worker registrano lo stato dell'elaborazione o della riconciliazione, gli eventi e le notifiche previste. Le operazioni verso il provider rimangono fuori dalla transazione applicativa.
 

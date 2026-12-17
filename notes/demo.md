@@ -1,70 +1,65 @@
-# Note operative — demo del Condo Payment Manager
+# Demo del Condo Payment Manager
 
-Durata indicativa 10–15 minuti, con ambiente preparato prima della presentazione. Il percorso usa una sola installazione con dati sintetici e due sessioni browser indipendenti.
+Durata prevista 12 minuti. Mostra come lo stesso studio gestisce due documenti diversi. I dati sono sintetici e il provider bancario simula ogni movimento.
 
-## Preparazione
+## Prima della presentazione
 
-1. Dalla radice del repository, segui la [guida Docker Compose](../README.md#avvio-dimostrativo-con-docker-compose) per generare la configurazione in `.demo/` e rendere attendibile il certificato pubblico di prova. Usa una porta libera. Per un telefono fisico, segui la [configurazione LAN](../README.md#accesso-dalla-rete-locale).
-2. Scegli un nome di progetto libero, per esempio `condo-demo-01`. Il primo avvio crea un volume con il seed. Usa lo stesso progetto per tutti i comandi e prepara l’immagine del Worker prima della presentazione.
-
-   ```powershell
-   $demoCompose = @('compose', '--env-file', '.demo/compose.env', '-p', 'condo-demo-01')
-   docker @demoCompose up -d --build --wait
-   docker @demoCompose build worker
-   docker @demoCompose ps -a
-   ```
-
-3. Apri il portale in una sessione desktop e in un secondo profilo browser con viewport mobile. Prima della presentazione configura Authenticator e custodisci i codici di recupero. Usa `admin@condopaymentmanager.test`, la password locale e un TOTP distinto per ciascuna sessione. Attendi il cambio di codice tra desktop e mobile. Non mostrare QR o segreti. Verifica che il database della demo non contenga disposizioni già dovute prima delle prove.
-
-## Scenario A con due ruoli e PDF firmato
-
-L’installazione single-tenant rappresenta un unico studio per semplicità dimostrativa. Configura entrambi gli account con la [procedura individuale](../README.md#prima-configurazione-di-authenticator). Usa due schede indipendenti o un secondo dispositivo.
-
-1. Accedi da desktop come amministratore e da mobile come Approvatore fatture, ciascuno con password e TOTP propri.
-2. Dal desktop registra una nuova fattura con scadenza odierna e allega `.demo/documents/invoice-signed.pdf`. Verifica **Documento validato**. Sul telefono apri l’avviso e controlla numero, condominio, fornitore, importo e scadenza.
-3. Conferma l’approvazione sul telefono. Verifica la conferma e torna all’elenco. La fattura non è più disponibile, nemmeno dal vecchio avviso.
-4. Sul desktop apri la notifica di autorizzazione. Controlla la disposizione e l’evento iniziale. Il campo `actorUserId` nell’API degli eventi identifica l’approvatore.
-5. Esegui `docker @demoCompose run --rm worker process`. Verifica sul desktop notifica, esito e storico. Sul telefono controlla che non arrivino avvisi finanziari.
-6. Nella sessione mobile verifica che il menu mostri solo fatture, notifiche e uscita. L’accesso a `/app/pagamenti` è negato. Un ricaricamento completo richiede un nuovo login perché il JWT è in memoria. Per verificare direttamente il 403 usa [Postman](../tests/postman/README.md).
-
-## Scenario B con PDF senza firma
-
-Usa un numero diverso e allega `.demo/documents/invoice-unsigned.pdf`. Verifica **Firma digitale mancante**, nessuna approvazione disponibile, nessuna disposizione e nessun nuovo avviso o fattura per l’approvatore. Per le proprietà del campo firma in PDFgear vedi la [guida ai documenti](../README.md#documenti-e-prova-con-due-utenti).
-
-## Sequenza da mostrare
-
-Nelle prove finanziarie seguenti allega sempre il PDF firmato. I dati sintetici registrati non vengono confrontati con il contenuto del PDF.
-
-| Tempo | Azione | Riscontro da mostrare |
-|---|---|---|
-| 0–2 min | Presenta il perimetro del PoC e accedi nelle due sessioni. | Stesso account demo, due connessioni indipendenti. L’API ospita Blazor, REST, hub e dispatcher. Il Worker usa la stessa logica applicativa e lo stesso SQL Server. |
-| 2–5 min | Registra da desktop `DEMO-M7-001` da 450,25 EUR con scadenza già trascorsa. Aprila e approvala da mobile mentre il desktop ne mostra il dettaglio. Apri la disposizione in entrambe le sessioni. | Stato **Autorizzato**, storico e notifica nelle due viste. |
-| 5–7 min | Esegui `process` in modalità `Success` e ripetilo. | Entrambe le viste passano a **Eseguito**. Il riferimento del provider e lo storico restano gli stessi dopo il secondo batch. |
-| 7–9 min | Registra e approva `DEMO-M7-002` già dovuta, poi esegui `process` con `Reject`. | Stato **Rifiutato** e relativa notifica. |
-| 9–12 min | Registra e approva `DEMO-M7-003` già dovuta. Esegui `process` con `TimeoutAfterAcceptance`, apri la disposizione nelle due viste e porta offline solo la sessione mobile. Esegui `reconcile` e riattiva la rete mobile. | **Esito incerto**, poi **Eseguito** con evento di riconciliazione. Lo storico mobile recupera l’esito mancato. Apri la notifica su desktop e verifica che la lettura si sincronizzi anche sulla vista mobile. |
-| 12–15 min | Arresta e riavvia lo stack. Accedi di nuovo e apri la disposizione e le notifiche. | La disposizione conserva riferimento ed eventi, lo storico conserva le letture. Mostra dove la CI verifica build, audit, test SQL Server e avvio Compose. Chiudi ricordando dati sintetici, provider simulato, account condiviso e singola istanza API. |
-
-Esegui ogni batch nel momento indicato nella tabella. `process` elabora tutte le disposizioni autorizzate e dovute nel database del progetto.
+Usa una copia dedicata dei sorgenti, una porta 5443 libera e un nome di progetto nuovo. Verifica i [prerequisiti e i termini SQL Server](../README.md#avvio-dimostrativo-con-docker-compose). Dalla radice, in PowerShell, dopo aver accettato i termini esegui
 
 ```powershell
-docker @demoCompose run --rm -e PaymentWorker__Simulation=Success worker process
-docker @demoCompose run --rm -e PaymentWorker__Simulation=Reject worker process
-docker @demoCompose run --rm -e PaymentWorker__Simulation=TimeoutAfterAcceptance worker process
-docker @demoCompose run --rm worker reconcile
-docker @demoCompose down
-docker @demoCompose up -d --wait
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Initialize-Demo.ps1 -AcceptSqlServerLicense
+$demoCompose = @('compose', '--env-file', '.demo/compose.env', '-p', 'condo-demo-01')
+docker @demoCompose up -d --build --wait
+docker @demoCompose build worker
+docker @demoCompose ps -a
+curl.exe --cacert .demo/localhost.crt --include https://localhost:5443/
 ```
 
-Per ripetere da seed pulito, arresta il progetto precedente con `down` e scegli un nuovo nome, per esempio `condo-demo-02`. Il nuovo progetto usa un proprio volume. Conserva il volume precedente per eventuali verifiche. La sua rimozione richiede un’autorizzazione esplicita e l’identificazione del volume dimostrativo.
+Verifica la risposta HTTPS, la migrazione terminata con successo e i servizi attivi. Rendi attendibile nel profilo di prova il solo certificato pubblico `.demo/localhost.crt`. Tieni aperto lo stesso terminale. Conserva volume, cartella privata e nome di progetto per i riavvii. Per una prova successiva usa numeri fattura nuovi e controlla che non vi siano altre disposizioni dovute. Il Worker le elaborerebbe tutte.
 
-## Evidenze da consultare
+Apri [il portale](https://localhost:5443/) in due profili indipendenti, il secondo anche in modalità responsive. Da telefono usa invece l’[indirizzo LAN configurato](../README.md#accesso-dalla-rete-locale). Prima di proiettare, configura **Authenticator** separatamente per ogni riga con i valori locali di `.demo/compose.env`.
 
-| Requisiti | Verifica |
-|---|---|
-| F01–F03 | Anagrafiche, registrazione, approvazione e richieste ripetute con Postman. Rollback e approvazioni concorrenti con xUnit su SQL Server. |
-| F04, F06, F07 | Due sessioni mostrano successo, rifiuto ed esito incerto. Il Worker ripete il batch e riconcilia. Il registro mock conferma una sola transazione per ciascun pagamento riconciliato o verificato dopo la riesecuzione. |
-| F05, F08 | Login HTTPS con TOTP distinti in due profili indipendenti, aggiornamenti SignalR, recupero REST mobile e lettura condivisa. La suite xUnit copre il riuso dei codici, i JWT scaduti o privi di attestazione MFA e i permessi insufficienti. |
-| NF01–NF04, NF08 | Compose da volume nuovo, riavvio e conservazione di stato, storico e notifiche. CI con audit NuGet, build Release, xUnit su SQL Server e prova Compose. |
-| NF05–NF07 | Viewport desktop e mobile in Chrome, architettura a monolite modulare e validazione server-side delle operazioni. |
+| Sessione | Account | Password | Codice iniziale |
+|---|---|---|---|
+| Desktop · Administrator | `admin@condopaymentmanager.test` | `DEMO_ADMIN_PASSWORD` | `DEMO_ENROLLMENT_CODE` |
+| Mobile · InvoiceApprover | `approver@condopaymentmanager.test` | `DEMO_APPROVER_PASSWORD` | `DEMO_APPROVER_ENROLLMENT_CODE` |
 
-[Requisiti e criteri](../docs/requirements.md) · [Architettura](../docs/architecture.md) · [Suite Postman](../tests/postman/README.md)
+Per ogni utente scegli **Configura Authenticator**, inserisci le credenziali iniziali, scansiona il QR, conferma con un TOTP e conserva separatamente i dieci codici di recupero monouso. [Procedura dettagliata](../README.md#prima-configurazione-di-authenticator). Se già configurato, passa al login. Nascondi segreti, QR e codici. Attendi un nuovo TOTP dopo l’attivazione. Prepara PDFgear con i due file indicati sotto e controlla in anticipo la validità della CRL locale.
+
+## Scenario A · PDF firmato (0–8 minuti)
+
+1. Accedi con password e TOTP personale su ciascun profilo. Mostra i menu diversi. Lascia connesso l’approvatore e prendi nota dei suoi avvisi.
+2. In PDFgear apri `.demo/documents/invoice-signed.pdf`. Seleziona il riquadro a fondo pagina e apri le proprietà della firma. Mostra firmatario, emittente e certificato. La CA demo può risultare sconosciuta al lettore. Non importare chiavi private.
+3. Sul desktop apri **Fatture**, crea una nuova fattura per **Condominio Manzoni**, **Manutenzione impianti demo**, numero `DEMO-A-001`, importo **450,25 EUR**, scadenza ieri. Allega il PDF firmato e scegli **Registra fattura**. Mostra **Documento validato**.
+4. Senza ricaricare il secondo profilo, mostra **Nuova fattura da approvare**. Apri l’avviso, verifica i dati e usa **Scarica PDF**. Scegli **Approva fattura** e **Conferma approvazione**. La fattura esce dall’elenco dell’approvatore.
+5. Sul desktop apri **Pagamento autorizzato**, consulta la disposizione e lo storico iniziale. Nel terminale esegui
+
+   ```powershell
+   docker @demoCompose run --rm -e PaymentWorker__Simulation=Success worker process
+   ```
+
+6. Mostra all’amministratore la notifica, lo stato **Eseguito**, il riferimento simulato e gli eventi. L’approvatore non riceve esiti finanziari. Ripetendo il comando non si crea un secondo movimento.
+
+## Scenario B · PDF senza firma (8–12 minuti)
+
+1. In PDFgear apri `.demo/documents/invoice-unsigned.pdf` e mostra l’assenza del riquadro firma.
+2. Registra dal desktop gli stessi dati con numero `DEMO-B-001` e allega questo secondo file. Mostra **Firma digitale mancante**. La fattura resta consultabile ma l’amministratore non può approvarla.
+3. Nell’altro profilo controlla storico notifiche e fatture da approvare. Aggiorna gli elenchi e cerca il numero B. Nessun avviso e nessuna riga per B. Sul desktop verifica che manchi una disposizione per B sia nel dettaglio sia in **Pagamenti**. La [suite Postman](../tests/postman/README.md) verifica anche il rifiuto lato API.
+4. Concludi ricordando che il controllo crittografico non verifica importo, legittimità del credito o corrispondenza tra campi e PDF. Il simulatore HTTPS usa una PKI demo.
+
+## Approfondimenti opzionali fuori tempo
+
+Crea e approva una sola fattura dovuta alla volta, come in A, con numeri nuovi e PDF firmato. Per `DEMO-C-001` mostra **Rifiutato** dopo
+
+```powershell
+docker @demoCompose run --rm -e PaymentWorker__Simulation=Reject worker process
+```
+
+Per `DEMO-D-001` fermati dopo il primo comando per mostrare **Esito incerto**. Il secondo interroga il provider simulato e porta a **Eseguito** senza un nuovo invio.
+
+```powershell
+docker @demoCompose run --rm -e PaymentWorker__Simulation=TimeoutAfterAcceptance worker process
+docker @demoCompose run --rm worker reconcile
+```
+
+Arresta con `docker @demoCompose stop`. Riavvia con `docker @demoCompose up -d --wait` e accedi di nuovo per consultare lo storico.

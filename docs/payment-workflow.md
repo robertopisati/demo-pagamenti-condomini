@@ -19,20 +19,22 @@ Nel PoC l’amministratore o l’Approvatore fatture autorizza l’intero import
 | Fattura registrata, non ancora approvata | L’amministratore può consultarla e rimandare la decisione. | Nessuna disposizione o job di pagamento; il worker non può eseguirla. |
 | Approvazione valida | Il sistema registra l’autorizzazione creando disposizione, evento, job e notifica in un’unica transazione. | La disposizione entra nello stato `Authorized`. |
 | Approvazione non valida | Il sistema rifiuta la richiesta, ad esempio in presenza di riferimenti non validi o importo non ammissibile. | Nessuna nuova disposizione o attività viene creata; la fattura rimane non approvata se non era già stata autorizzata. |
-| Approvazione ripetuta o concorrente | Il sistema riconosce la disposizione esistente, anche se la richiesta arriva contemporaneamente da desktop e mobile. | Viene restituita la stessa disposizione, senza duplicare eventi iniziali o job e senza alterarne lo stato corrente. |
-| Errore durante la registrazione dell’approvazione | Se la transazione non viene completata, tutte le modifiche correlate vengono annullate. Se il commit è avvenuto ma la risposta è andata persa, una nuova richiesta recupera la disposizione esistente. | Nessuna approvazione parziale e nessuna duplicazione. |
+| Approvazione ripetuta o concorrente | Il sistema riconosce la disposizione esistente, anche se la richiesta arriva contemporaneamente da desktop e mobile. | L’amministratore recupera la stessa disposizione. L’approvatore riceve solo conferma della propria operazione riuscita. In caso di ripetizione la fattura non è più disponibile. Nessun evento o job duplicato. |
+| Errore durante la registrazione dell’approvazione | Se la transazione non viene completata, tutte le modifiche correlate vengono annullate. Se il commit è avvenuto ma la risposta è andata persa, l’amministratore può recuperare la disposizione esistente. | Nessuna approvazione parziale e nessuna duplicazione. |
 
 Una fattura in attesa di approvazione non equivale a un pagamento fallito. Analogamente, il rifiuto di una richiesta di approvazione riguarda la validità della richiesta applicativa, mentre il rifiuto del provider riguarda una disposizione già autorizzata e successivamente inviata.
 
 ```mermaid
 flowchart TD
-    A[Fattura registrata] --> B{L’amministratore approva?}
-    B -->|Non ancora| A
+    A[Fattura registrata] --> V{PDF validato positivamente?}
+    V -->|No| X[Approvazione bloccata]
+    V -->|Sì| N[Avviso personale per InvoiceApprover]
+    N --> B{Un utente abilitato approva?}
+    B -->|Non ancora| P[In attesa di approvazione]
     B -->|Sì| C{Disposizione già esistente?}
-    C -->|Sì| D[Restituisce disposizione esistente]
+    C -->|Sì| D[Nessun duplicato e risposta secondo il ruolo]
     C -->|No| E{Richiesta valida?}
     E -->|No| F[Richiesta rifiutata]
-    F --> A
     E -->|Sì| G[Creazione atomica di disposizione, evento, job e notifica]
     G --> H[Disposizione Authorized]
 ```
@@ -70,7 +72,7 @@ Come descritto nella sezione precedente, la disposizione nasce già autorizzata.
 
 ## Interazione tra i componenti
 
-Il portale registra l’autorizzazione, il processo automatico esegue le attività dovute e il provider restituisce l’esito. L’API avvisa le viste collegate; la UI rilegge i dati persistiti. Il batch viene avviato manualmente nel PoC.
+Il portale registra l’autorizzazione, il processo automatico esegue le attività dovute e il provider restituisce l’esito. L’API avvisa le sessioni del destinatario; la UI rilegge i dati persistiti. Il batch viene avviato manualmente nel PoC.
 
 ```mermaid
 sequenceDiagram
