@@ -36,11 +36,11 @@ Il progetto nasce come *conversation starter* per discutere le scelte tecniche d
 
 ## Stato del progetto
 
-M8.2 aggiunge l’**Approvatore fatture** e le [autorizzazioni per ruolo](docs/adr/0006-authorization.md). La [guida demo](notes/demo.md) descrive sia il percorso amministrativo sia quello con due utenti.
+La [guida demo](notes/demo.md) mostra i [due ruoli](docs/adr/0006-authorization.md) con un PDF firmato e uno senza firma.
 
 Ogni nuova fattura richiede un PDF. Solo la [verifica PAdES positiva](docs/adr/0007-document-validation.md) consente di approvare e genera l’avviso per l’Approvatore fatture. Le fatture storiche senza documento restano consultabili dall’amministratore. Se ancora in attesa, restano bloccate.
 
-M8.1 aggiunge l’[accesso a due fattori](#prima-configurazione-di-authenticator) obbligatorio per il portale, le API e SignalR. Per aggiornare un ambiente esistente consulta [Aggiornamento e ripristino](#aggiornamento-e-ripristino).
+L’[accesso a due fattori](#prima-configurazione-di-authenticator) è obbligatorio per il portale, le API e SignalR. Per aggiornare un ambiente esistente consulta [Aggiornamento e ripristino](#aggiornamento-e-ripristino).
 
 Il repository contiene le specifiche funzionali e architetturali, il sito documentale, il livello dati, l’API REST di Payment Management, il Worker CLI per il Payment Processing simulato e il portale web con notifiche in tempo reale.
 
@@ -104,7 +104,7 @@ Accedi sul desktop come amministratore e in una seconda sessione come approvator
 
 In PDFgear per Windows, facoltativo, apri il PDF firmato e seleziona il riquadro a fondo pagina. Se disponibili, apri le proprietà della firma e controlla firmatario, emittente e certificato. La CA dimostrativa può risultare sconosciuta. Il PDF senza firma non presenta il riquadro. Non occorre importare chiavi private per consultarlo.
 
-Firma e verifica crittografica sono reali su PKI dimostrativa. Il provider è simulato, senza compatibilità ufficiale con InfoCert. La firma non è qualificata. Il sistema non confronta i dati inseriti con il testo del PDF. Esito negativo, indisponibilità e verifica interrotta bloccano entrambe le approvazioni. Non è previsto un nuovo tentativo automatico.
+Firma e verifica crittografica sono reali su PKI dimostrativa. Il simulatore HTTP si ispira alla documentazione pubblica di InfoCert, senza integrazione ufficiale. La firma non è qualificata. La verifica non attesta correttezza economica, legittimità del credito o corrispondenza tra campi e PDF. Non implica certificazioni normative o bancarie. Esito negativo, indisponibilità e verifica interrotta bloccano entrambe le approvazioni. Non è previsto un nuovo tentativo automatico.
 
 ### Accesso dalla rete locale
 
@@ -198,7 +198,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Start-Loca
 
 Con PowerShell 7 usa `pwsh` al posto di `powershell.exe`. Il launcher carica i valori MFA generati come default, senza scrivere negli User Secrets. Le credenziali e le chiavi configurate esplicitamente hanno precedenza. L’audience locale è distinta da quella Compose. I due database hanno enrollment indipendenti. Segui la [prima configurazione](#prima-configurazione-di-authenticator) per ciascuno, distinguendo gli account nell’app. Rimuovi eventuali opzioni obsolete di reset della password pubblica.
 
-Apri il portale su `https://localhost:5443/` e accedi con l’account demo. Registra una fattura con scadenza odierna e allega il PDF firmato. In una seconda sessione con lo stesso account apri la fattura dall’elenco e conferma l’approvazione. Apri la disposizione in entrambe le sessioni, quindi esegui `process` da un terminale configurato per lo stesso database. Stato e storico si aggiornano automaticamente. La voce **Notifiche** apre lo storico e consente di raggiungere la fattura e la disposizione.
+Apri il portale su `https://localhost:5443/` come amministratore. Registra una fattura già dovuta con il PDF firmato. In una seconda sessione accedi come Approvatore fatture, apri la notifica, verifica il PDF e conferma. Sul desktop consulta la disposizione ed esegui `process` in un terminale configurato per lo stesso database. Stato e storico si aggiornano automaticamente per chi amministra.
 
 Il JWT resta in memoria per scheda e dura 15 minuti. Logout e scadenza chiudono la connessione SignalR. Un’interruzione temporanea avvia tentativi di riconnessione con attese progressive. Dopo una riconnessione o un nuovo accesso, il portale recupera le notifiche recenti via REST. Le pagine precedenti restano consultabili dallo storico. Dopo la scadenza o un ricaricamento completo occorre accedere di nuovo.
 

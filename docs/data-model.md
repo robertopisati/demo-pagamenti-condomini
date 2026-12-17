@@ -1,6 +1,6 @@
 # Modello dati
 
-Il modello separa anagrafiche, fatture, disposizioni, storico e attività da elaborare. La migrazione iniziale EF Core crea le otto tabelle sottostanti e inserisce anagrafiche e fatture sintetiche con identificativi fissi.
+Il modello separa anagrafiche, fatture, disposizioni, storico e attività da elaborare. Il diagramma include anche le estensioni successive alla prima migrazione. La migrazione iniziale EF Core crea otto tabelle e inserisce anagrafiche e fatture sintetiche con identificativi fissi.
 
 ```mermaid
 erDiagram

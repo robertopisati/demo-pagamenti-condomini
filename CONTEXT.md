@@ -6,7 +6,7 @@ Obiettivo: mostrare una singola vertical slice end-to-end con due finestre brows
 
 Il progetto privilegia una demo piccola ma verificabile rispetto a una piattaforma completa. Nessun sistema esistente viene riprodotto o sostituito. Le ipotesi sono generiche e non descrivono processi di aziende reali.
 
-Le due sessioni usano lo stesso account Identity con accessi indipendenti. Dopo la prima configurazione di Authenticator, ogni login richiede password e un TOTP distinto oppure un codice di recupero monouso. Le API e SignalR verificano il JWT con attestazione MFA.
+La demo usa due account indipendenti, Administrator sul desktop e InvoiceApprover nella seconda sessione. Solo la validazione positiva del PDF firmato abilita l’approvazione e genera l’avviso personale. Dopo la prima configurazione di Authenticator, ogni login richiede password e un TOTP distinto oppure un codice di recupero monouso. Le API e SignalR verificano il JWT con attestazione MFA.
 
 Ambiente confermato: Windows, VS Code con estensioni C# e Codex, SDK .NET 10.0.405 per le verifiche di M8.1, Python 3.14.5, Git e Docker Desktop con WSL 2. Docker Compose avvia SQL Server 2025 Standard Developer in locale. Python è utilizzato esclusivamente per la generazione della documentazione tramite Zensical.
 

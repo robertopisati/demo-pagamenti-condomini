@@ -2,6 +2,8 @@
 
 La collection comprende le operazioni REST di Payment Management e dello storico notifiche, oltre al controllo del documento OpenAPI. Le prove usano l’API in Development, un database locale con dati sintetici e i due account demo.
 
+Per riprodurre la prova usa la collection YAML v3 e un database isolato. Il Runner funzionale ha completato 70 richieste e 109 asserzioni nel collaudo con entrambi i PDF. Le prove del Worker richiedono i comandi separati descritti in fondo alla guida.
+
 ## PDF locali
 
 Dopo il provisioning indicato nel README, avvia in un terminale separato `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/Start-LocalValidation.ps1` per il profilo SDK. Compose include già il simulatore. Incolla in Local i risultati di questi comandi rispettivamente in `signedPdf` e `unsignedPdf`. Aggiornali dopo ogni rigenerazione.

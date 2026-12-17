@@ -4,6 +4,8 @@ La [validazione dei documenti](adr/0007-document-validation.md) usa un token tec
 
 Il single-tenant è una semplificazione del PoC. Il controllo lato server applica il minimo privilegio tra utenti dello stesso studio. Un JWT assente o non valido produce 401. Un ruolo insufficiente produce 403. La lettura di una notifica altrui restituisce 404. Elenco, cursori, contatori e aggiornamenti SignalR usano l’identità autenticata. La navigazione Blazor riflette le autorizzazioni. La registrazione e l’approvazione possono essere eseguite dalla stessa persona.
 
+L’esito positivo riguarda la firma e la catena dimostrativa. Non garantisce la correttezza economica della fattura, la legittimità del credito o la corrispondenza tra i campi registrati e il PDF. Il PoC non attesta conformità normativa o bancaria.
+
 ## Controlli del PoC
 
 Il PoC usa dati sintetici e simula i movimenti finanziari. Chiavi idempotenti, vincoli univoci e presa in carico atomica proteggono da approvazioni ed esecuzioni duplicate. Le transizioni sono validate lato server. Eventi persistenti e log correlabili consentono di ricostruire gli esiti, mentre la riconciliazione verifica lo stato presso il provider simulato dopo un timeout. [Workflow del pagamento](payment-workflow.md)

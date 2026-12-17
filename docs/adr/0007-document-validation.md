@@ -51,4 +51,4 @@ Restano esclusi sigilli elettronici, marche temporali, OCR, estrazione automatic
 
 La firma non garantisce correttezza economica, legittimità del credito, corrispondenza tra dati inseriti e PDF, identità commerciale o poteri del firmatario rispetto al fornitore.
 
-Le fatture XML strutturate tramite Sistema di Interscambio (SdI) e servizi come InfoCert LegalInvoice permetterebbero di confrontare automaticamente i dati con quelli del processo finanziario. Questa integrazione è sproporzionata per i due scenari della demo. Anche integrazioni bancarie e ulteriori servizi fiduciari restano possibili evoluzioni.
+Le fatture XML strutturate tramite Sistema di Interscambio (SdI) e servizi come InfoCert LegalInvoice permetterebbero di confrontare automaticamente i dati con quelli del processo finanziario. Questa integrazione è sproporzionata per i due scenari della demo. Firma elettronica qualificata remota, sigilli elettronici e marche temporali qualificate, integrazioni bancarie reali e autenticazione resistente al phishing con passkey/WebAuthn sono possibilità escluse dal PoC, senza attività pianificate.
